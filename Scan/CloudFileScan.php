@@ -15,13 +15,13 @@ use Solution25\Guard25\Cloud\Services;
  * signatures stay on guard25 cloud: this module ships none.
  *
  * guard25 cloud also compares Magento's own files with the official release (the shop sends their MD5), and keeps
- * the fingerprints of the shop's PHP and JavaScript files, so it reports new and changed files from the second scan
- * on. Neither the release checksums nor that history are in the shop.
+ * the fingerprints of the shop's PHP and JavaScript files, so it reports new and changed files after the first complete
+ * full scan. Neither the release checksums nor that history are in the shop.
  */
 class CloudFileScan
 {
     public const PATH = '/v1/mg/scan/files';
-    public const BATCH = 200;
+    public const BATCH = 250;
     /** Content per request; guard25 cloud accepts up to 8 MB. */
     public const CONTENT_BYTES = 5242880;
     private const TIMEOUT = 30;

@@ -102,7 +102,7 @@ $select = static function (string $name, array $choices, int|string $current) us
                 <span class="guard25-label"><?= $escaper->escapeHtml(__('Automatic scans')) ?></span>
                 <div>
                     <label class="guard25-option"><input type="checkbox" name="scan_auto" value="1"<?= $vm->value('scan/auto') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Run a full scan every day and a quick scan every hour (needs Magento cron).')) ?></label>
-                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Runs with a guard25 plan that includes the security scan. Scans read the files of the shop; on very large shops the daily full scan runs in steps of a minute.')) ?></p>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Without a license the full scan checks the administrators\' passwords; the file, server and vulnerability checks run with the guard25 plans that include them. Scans read the files of the shop; on very large shops the daily full scan runs in steps of a minute.')) ?></p>
                 </div>
             </div>
         </div>
@@ -136,7 +136,9 @@ $select = static function (string $name, array $choices, int|string $current) us
                     <?php else: ?>
                         <?php $offsite = $vm->offsite(); ?>
                         <label class="guard25-option"><input type="checkbox" name="offsite_log" value="1"<?= $vm->value('log/offsite') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Copy new events to guard25 cloud, where an attacker on this shop cannot delete them.')) ?></label>
-                        <p class="guard25-note"><?= $escaper->escapeHtml(__('Sent every minute by cron. Last copy: %1. Waiting: %2.', $offsite['uploaded'] !== '' ? $offsite['uploaded'] : __('not yet'), $offsite['pending'])) ?>
+                        <p class="guard25-note"><?= $escaper->escapeHtml($vm->value('log/offsite') === '1'
+                            ? __('Sent every minute by cron. Last copy: %1. Waiting: %2.', $offsite['uploaded'] !== '' ? $offsite['uploaded'] : __('not yet'), $offsite['pending'])
+                            : __('Off: new events stay in the shop only.')) ?>
                             <?= $escaper->escapeHtml(__('Switching it off is itself sent as the last event; with off-site alerts in the plan, guard25 cloud emails an alert about it.')) ?></p>
                     <?php endif; ?>
                 </div>

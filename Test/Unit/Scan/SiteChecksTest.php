@@ -36,7 +36,7 @@ class SiteChecksTest extends TestCase
         }
     }
 
-    private function checks(CloudSiteScan $siteScan): SiteChecks
+    private function checks(CloudSiteScan $siteScan, ?CloudFileScan $fileScan = null): SiteChecks
     {
         $store = $this->createStub(\Magento\Store\Model\Store::class);
         $store->method('getBaseUrl')->willReturn('https://shop.example.com/');
@@ -59,7 +59,7 @@ class SiteChecksTest extends TestCase
             $directories,
             $this->createStub(Manager::class),
             $this->createStub(Status::class),
-            $this->createStub(CloudFileScan::class),
+            $fileScan ?? $this->createStub(CloudFileScan::class),
             $siteScan,
             new FindingTexts()
         );
@@ -90,6 +90,38 @@ class SiteChecksTest extends TestCase
         $this->assertSame('PHP information or test page in pub/', $found[0][3]);
         $this->assertSame(['pub/info.php', 'file'], array_slice($found[0], 5));
         $this->assertStringContainsString('public_files.from_a_newer_version', $found[1][3], 'an unknown ID still shows up');
+    }
+
+    public function testInjectedContentGetsTheWorstMalwareHitOfTheCloud(): void
+    {
+        $fileScan = $this->createMock(CloudFileScan::class);
+        $fileScan->expects($this->once())->method('scan')
+            ->with($this->callback(function (array $files): bool {
+                $this->assertSame(['content/block-12.js', 'content/page-3.js'], array_keys($files));
+                $this->assertTrue($files['content/block-12.js']['unknownJs']);
+
+                return true;
+            }))
+            ->willReturn([
+                'findings' => [
+                    'content/block-12.js' => [
+                        ['id' => 'signature', 'severity' => 'medium', 'name' => 'Obfuscated loader'],
+                        ['id' => 'signature', 'severity' => 'critical', 'name' => 'Card skimmer'],
+                        ['id' => 'other', 'severity' => 'critical', 'name' => 'Not a signature'],
+                    ],
+                    'content/unknown.js' => [['id' => 'signature', 'severity' => 'critical', 'name' => 'x']],
+                ],
+                'official' => [],
+                'coverage' => [],
+            ]);
+        $checks = $this->checks($this->createStub(CloudSiteScan::class), $fileScan);
+        $method = new \ReflectionMethod(SiteChecks::class, 'cloudContentIssues');
+        $issues = $method->invoke($checks, [
+            'block:12' => ['CMS block "Footer"', 'footer', '<script>evil()</script>'],
+            'page:3' => ['CMS page "Home"', 'home', '<script>fine()</script>'],
+        ]);
+
+        $this->assertSame(['block:12' => ['critical', 'Card skimmer']], $issues);
     }
 
     public function testCloudErrorsReturnNoFindingsAndSayWhy(): void
@@ -140,5 +172,18 @@ class SiteChecksTest extends TestCase
         $this->assertSame('Shop backup in the Magento folder', $texts->text('public_files.site_backup', ['place' => 'root'])[0] ?? null);
         $this->assertSame('Hidden iframe in the CMS block "Footer"', $texts->text('content.hidden_iframe', [], 'the CMS block "Footer"')[0] ?? null);
         $this->assertSame('PHP 8.2.1 security support ends on 2026-12-31', $texts->text('server.php_end_of_life_soon', ['version' => '8.2.1', 'until' => '2026-12-31'])[0] ?? null);
+    }
+
+    public function testPageBuilderHtmlElementsAreDecodedForTheCheck(): void
+    {
+        $stored = '<div data-content-type="html" data-appearance="default" data-element="main">'
+            . '&lt;script src=&quot;https://evil.example/x.js&quot;&gt;&lt;/script&gt;</div>';
+        $tags = SiteChecks::tags(SiteChecks::withPageBuilderHtml($stored));
+        self::assertSame(['<script src="https://evil.example/x.js"></script>'], $tags);
+
+        // Encoded text outside an HTML element is shown as text on the storefront, not run.
+        $text = '<p>Write &lt;script&gt; to add a script.</p>';
+        self::assertSame($text, SiteChecks::withPageBuilderHtml($text));
+        self::assertSame([], SiteChecks::tags(SiteChecks::withPageBuilderHtml($text)));
     }
 }

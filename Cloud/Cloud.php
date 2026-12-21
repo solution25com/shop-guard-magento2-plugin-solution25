@@ -381,7 +381,7 @@ class Cloud
             'security_reports' => __('Security reports'),
             'config_lock' => __('Configuration lock'),
             'cloud_check' => __('Cloud check of suspicious files'),
-            'offsite_log' => __('Off-site activity log'),
+            'offsite_log' => __('Activity history on guard25 cloud'),
             'offsite_alerts' => __('Off-site alerts'),
             'ip_reputation' => __('IP reputation feed'),
             'uptime_monitoring' => __('Uptime monitoring'),

@@ -366,12 +366,15 @@ class EarlyFirewall
             if ($ip === '') {
                 continue;
             }
-            $byIp[$ip] ??= ['n' => 0, 'reasons' => [], 'probes' => 0, 'uri' => '', 'ua' => ''];
+            $byIp[$ip] ??= ['n' => 0, 'reasons' => [], 'probes' => 0, 'blocked' => 0, 'uri' => '', 'ua' => ''];
             ++$byIp[$ip]['n'];
             $byIp[$ip]['uri'] = (string) ($entry['u'] ?? '');
             $byIp[$ip]['ua'] = (string) ($entry['a'] ?? '');
             $reason = (string) preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($entry['r'] ?? '')));
             $byIp[$ip]['reasons'][$reason] = true;
+            if ($reason === 'blocked') {
+                ++$byIp[$ip]['blocked'];
+            }
             // Probes stopped before Magento still count towards IP blocking; inside Magento they counted at once.
             if (str_starts_with($reason, 'probe_') && empty($entry['c'])) {
                 ++$byIp[$ip]['probes'];
@@ -390,6 +393,10 @@ class EarlyFirewall
                 ['target' => $ip, 'count' => $data['n'], 'result' => implode(',', array_keys($data['reasons'])), 'user_agent' => mb_substr($data['ua'], 0, 150)],
                 'guard25'
             );
+            if ($data['blocked'] > 0) {
+                // Requests of a blocked address refused before Magento count as its hits, as inside Magento.
+                $this->blocker->addHit($ip, $data['blocked']);
+            }
             for ($i = 0; $i < min($data['probes'], $this->settings->maxAttempts()); $i++) {
                 $this->blocker->recordFailure('', 'probe', $ip);
             }
@@ -501,18 +508,32 @@ class EarlyFirewall
         return preg_match('/^[A-Za-z0-9_-]{1,100}$/', $frontName) === 1 ? '#^/' . $frontName . '(?:/|$)#i' : '';
     }
 
+    /**
+     * What guard25 writes to its loader: the working loader, and the placeholder while the firewall switches off.
+     *
+     * @return list<string>
+     */
+    public function loaderContents(): array
+    {
+        return [$this->loaderCode(), self::OFF_LOADER];
+    }
+
     private function writeLoader(): bool
     {
+        return file_put_contents($this->loaderFile(), $this->loaderCode(), LOCK_EX) !== false;
+    }
+
+    private function loaderCode(): string
+    {
         $script = $this->scriptFile();
-        $php = "<?php\n"
+
+        return "<?php\n"
             . "/*\n * guard25 firewall loader. guard25 created this file to run its firewall before\n"
             . " * Magento loads, and removes it when the firewall is switched off.\n */\n"
             . 'if (is_file(' . var_export($script, true) . ")) {\n"
             . "    define('GUARD25_FIREWALL_CONFIG', " . var_export($this->configFile(), true) . ");\n"
             . '    include_once ' . var_export($script, true) . ";\n"
             . "}\n";
-
-        return file_put_contents($this->loaderFile(), $php, LOCK_EX) !== false;
     }
 
     private function writeServerConfig(string $method): bool

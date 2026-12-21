@@ -103,7 +103,7 @@ $formKey = $block->getFormKey();
                             <td><?= $escaper->escapeHtml((string) $row['channel']) ?></td>
                             <td class="guard25-nowrap"><?= $escaper->escapeHtml($vm->time($row['last_attempt_at'])) ?></td>
                         <?php else: ?>
-                            <td><?= $escaper->escapeHtml((string) $row['reason'] !== '' ? (string) $row['reason'] : '—') ?></td>
+                            <td class="guard25-message"><?= $escaper->escapeHtml((string) $row['reason'] !== '' ? (string) $row['reason'] : '—') ?></td>
                             <td class="guard25-nowrap"><?= $escaper->escapeHtml($vm->time($row['blocked_at'])) ?></td>
                             <td class="guard25-nowrap"><?= $escaper->escapeHtml((int) $row['is_permanent'] === 1 ? __('Never (permanent)') : $vm->time($row['blocked_until'])) ?></td>
                             <td><?= (int) $row['hits'] ?></td>

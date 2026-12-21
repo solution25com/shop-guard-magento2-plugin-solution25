@@ -140,7 +140,7 @@ class License implements ArgumentInterface
     public function pausedHelp(): string
     {
         $help = [
-            Cloud::STATE_UNREACHABLE => __('The license service has not answered for too long, so the guard25 cloud services stopped. Two-factor login and IP blocking keep running. Make sure this shop can reach the service, then click Check now.'),
+            Cloud::STATE_UNREACHABLE => __('The license service has not answered for too long, so the guard25 cloud services stopped. The free protections keep running: two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes. Make sure this shop can reach the service, then click Check now.'),
             Cloud::STATE_INACTIVE => __('The subscription ended or is unpaid. Renew it on my.solution25; guard25 switches back on with the next check.'),
             Cloud::STATE_REPLACED => __('This key was replaced by a new one. Paste the new key from my.solution25.'),
             Cloud::STATE_INVALID => __('This key was revoked. Paste a new key from my.solution25.'),
@@ -149,7 +149,7 @@ class License implements ArgumentInterface
             Cloud::STATE_MOVED => __('This shop now runs at a different address, so it counts as a new shop. guard25 connects it with the next check; if your plan has no shop left, disconnect the old address on my.solution25.'),
         ];
 
-        return (string) ($help[$this->license()['state']] ?? __('The license of this shop is not active, so the guard25 cloud services stopped. Two-factor login and IP blocking keep running. Renew the license or install another one.'));
+        return (string) ($help[$this->license()['state']] ?? __('The license of this shop is not active, so the guard25 cloud services stopped. The free protections keep running: two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes. Renew the license or install another one.'));
     }
 
     public function needsReconnect(): bool
@@ -184,12 +184,20 @@ class License implements ArgumentInterface
         $names = Cloud::featureNames();
         $order = array_merge(Cloud::FREE, array_diff(Cloud::FEATURES, Cloud::FREE));
         $rows = [];
+        // Free and in the shop, without a feature of their own in the license.
+        foreach ([__('Activity log in the shop'), __('Guessable admin password check'), __('Account notes')] as $name) {
+            $rows[] = ['name' => (string) $name, 'on' => true, 'label' => (string) __('Free · On')];
+        }
         foreach ($order as $id) {
             if (in_array($id, Cloud::FREE, true)) {
                 $rows[] = ['name' => (string) $names[$id], 'on' => true, 'label' => (string) __('Free · On')];
                 continue;
             }
-            $inPlan = in_array($id, $plan, true);
+            if ($id === 'offsite_log') {
+                // The same service as the activity history (one row): every plan lists activity_log, older ones offsite_log.
+                continue;
+            }
+            $inPlan = in_array($id, $plan, true) || ($id === 'activity_log' && in_array('offsite_log', $plan, true));
             $rows[] = [
                 'name' => (string) $names[$id],
                 'on' => $inPlan,
@@ -308,6 +316,7 @@ class License implements ArgumentInterface
     public function dataByPlan(): array
     {
         return [
+            (string) __('Leaked passwords: the first 5 characters of the SHA-1 hash of a password when it is set or used to log in, never the password; guard25 cloud answers with the matching leaked hashes and the check runs in the shop'),
             (string) __("Emails from guard25 cloud: the addresses guard25's email notifications go to, with the hourly check"),
             (string) __('Email alerts: the text of each security alert, the weekly summary and the test email (subject and lines, which can name usernames, IP addresses, settings and scan findings), for guard25 cloud to send to those addresses'),
             (string) __('Vulnerability alerts: once a day, the names and versions of the installed Composer packages'),
@@ -315,7 +324,7 @@ class License implements ArgumentInterface
             (string) __('Activity history (every plan): every new entry of the activity log, with the username and IP address it names, kept by guard25 cloud for a year; can be switched off in Settings'),
             (string) __('IP reputation feed: the IP addresses this shop blocked (IPv6 as their /64 network) and why'),
             (string) __('Uptime monitoring: the store front address, which guard25 cloud then opens every 5 minutes'),
-            (string) __('Malware scan: path, size and SHA-256 fingerprint of the files that can carry code (PHP, JavaScript, templates, server settings, small files), the MD5 of Magento\'s own files with the installed Magento version, a fingerprint of the installed Composer packages list, and the content of a file only when guard25 cloud has not checked its fingerprint before; with the security scan also settings, CMS blocks and pages, email templates and widgets that contain scripts. guard25 cloud keeps the fingerprints of the PHP and JavaScript files to find new and changed ones'),
+            (string) __('Malware scan: path, size and SHA-256 fingerprint of the files that can carry code (PHP, JavaScript, templates, server settings, small files), the MD5 of Magento\'s own files with the installed Magento version, a fingerprint of the installed Composer packages list, and the content of a code file only when guard25 cloud has not checked its fingerprint before (never of app/etc/env.php, config.php, auth.json, .env, key, certificate, dump or export files); with the security scan also settings, CMS blocks and pages, email templates and widgets that contain scripts. guard25 cloud keeps the fingerprints of the PHP and JavaScript files to find new and changed ones'),
             (string) __('Security scan: PHP version and Magento settings that affect security, the shop addresses, administrator usernames with their creation and last login dates and whether they use two-factor login, API integration names, the file names in pub/, pub/media/ and the Magento folder, and the script, iframe and meta tags found in settings, CMS blocks and pages, email templates and widgets'),
             (string) __('Cloud check of suspicious files: SHA-256 fingerprints of suspicious files, never the files'),
         ];

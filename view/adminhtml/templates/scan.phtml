@@ -81,7 +81,7 @@ $date = static fn (string $utc): string => $block->formatDate($utc . ' UTC', \In
                 <h2><?= $escaper->escapeHtml(__('What the scan checks')) ?></h2>
                 <ul class="guard25-stops">
                     <?php foreach ([
-                        'malware_scan' => __('Files: malware signatures on guard25 cloud (the shop sends fingerprints, and a file\'s content only when guard25 cloud has not checked it before), PHP files where only media belongs, Magento files that differ from the official release, and new or changed PHP and JavaScript files, all on guard25 cloud.'),
+                        'malware_scan' => __('Files: malware signatures on guard25 cloud (the shop sends fingerprints, and a code file\'s content only when guard25 cloud has not checked it before, never env.php or other files with credentials), PHP files where only media belongs, Magento files that differ from the official release, and new or changed PHP and JavaScript files, all on guard25 cloud.'),
                         'cloud_check' => __('Cloud threat check: the fingerprints (SHA-256) of suspicious files are compared with guard25 cloud\'s malware intelligence. No file content is sent for this check.'),
                         'security_scan' => __('Setup on guard25 cloud: PHP version, Magento mode, HTTPS, admin address, risky settings, cron; exposed backups and configuration copies; admin accounts, two-factor login, API integrations; scripts injected into settings, CMS blocks and pages, email templates and widgets (Magecart). The shop sends the facts, guard25 cloud decides what is a problem.'),
                         'vulnerability_alerts' => __('Known vulnerabilities of the installed Composer packages: Magento, extensions and libraries.'),
@@ -163,7 +163,7 @@ $date = static fn (string $utc): string => $block->formatDate($utc . ' UTC', \In
 
         <?php if ($last !== null && !empty($last['coverage'])): ?>
             <div class="guard25-card">
-                <h2><?= $escaper->escapeHtml(__('What this scan does not cover')) ?></h2>
+                <h2><?= $escaper->escapeHtml(__('What this scan covers, and what it does not')) ?></h2>
                 <ul class="guard25-stops">
                     <?php foreach ((array) $last['coverage'] as $line): ?>
                         <li><?= $escaper->escapeHtml((string) $line) ?></li>
@@ -200,11 +200,15 @@ $script = <<<'JS'
                     var data = null;
                     try { data = JSON.parse(text); } catch (e) { data = null; }
                     if (data === null || typeof data !== 'object') {
-                        // An HTML answer is the login page: the admin session ended.
-                        throw new Error(/^\s*</.test(text) ? texts.session : String(response.status));
+                        // The login form instead of JSON: the admin session ended. Any other page is an error.
+                        var login = /name=["']login\[username\]["']|id=["']login-form["']/.test(text);
+                        throw new Error(login ? texts.session : 'HTTP ' + response.status);
                     }
-                    if (!response.ok) { throw new Error(data.error ? String(data.error) : String(response.status)); }
-                    if (typeof data.done !== 'boolean') { throw new Error(String(response.status)); }
+                    if (!response.ok) { throw new Error(data.error ? String(data.error) : 'HTTP ' + response.status); }
+                    if (typeof data.done !== 'boolean' || (!data.done && (typeof data.phase !== 'string'
+                        || !isFinite(data.step) || !isFinite(data.steps) || !isFinite(data.files)))) {
+                        throw new Error('HTTP ' + response.status);
+                    }
                     return data;
                 });
             });
@@ -221,7 +225,19 @@ $script = <<<'JS'
         var now = [progress.step, progress.files, progress.phase].join('|');
         var wait = now === last ? 3000 : 500;
         last = now;
-        window.setTimeout(function () { post(box.getAttribute('data-step'), {}).then(next, fail); }, wait);
+        window.setTimeout(poll, wait);
+    }
+    // A single failed answer (a deploy, a short network error) is asked again a few times before giving up.
+    var retries = 0;
+    function poll() {
+        post(box.getAttribute('data-step'), {}).then(function (progress) { retries = 0; next(progress); }, function (error) {
+            if (error.message !== texts.session && retries < 3) {
+                retries++;
+                window.setTimeout(poll, 2000 * retries);
+                return;
+            }
+            fail(error);
+        });
     }
     function fail(error) { show(texts.failed.replace('%1', error.message)); }
     buttons.forEach(function (button) {
@@ -235,7 +251,7 @@ $script = <<<'JS'
         });
     });
     if (box.getAttribute('data-running') === '1') {
-        post(box.getAttribute('data-step'), {}).then(next, fail);
+        poll();
     }
 })();
 JS;

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Solution25\Guard25\ViewModel;
 
 use Magento\Backend\Model\UrlInterface;
+use Magento\Framework\AuthorizationInterface;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Solution25\Guard25\Cloud\Cloud;
-use Solution25\Guard25\Cloud\Services;
 use Solution25\Guard25\EventLog\EventLog;
 use Solution25\Guard25\Firewall\EarlyFirewall;
 use Solution25\Guard25\IpBlocking\Blocker;
@@ -29,7 +29,7 @@ class Dashboard implements ArgumentInterface
 
     public function __construct(
         private readonly Cloud $cloud,
-        private readonly Services $services,
+        private readonly AuthorizationInterface $authorization,
         private readonly EventLog $eventLog,
         private readonly UrlInterface $url,
         private readonly ClientIp $clientIp,
@@ -171,6 +171,14 @@ class Dashboard implements ArgumentInterface
     public function scan(): array
     {
         return $this->scanSummary ??= ['last' => $this->scanner->last(), 'counts' => $this->findings->counts()];
+    }
+
+    /**
+     * Whether the admin may read the activity log, which names usernames and IP addresses.
+     */
+    public function canSeeActivity(): bool
+    {
+        return $this->authorization->isAllowed('Solution25_Guard25::activity');
     }
 
     /**

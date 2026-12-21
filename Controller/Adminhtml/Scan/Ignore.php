@@ -29,8 +29,10 @@ class Ignore extends Action implements HttpPostActionInterface
     public function execute(): Redirect
     {
         $id = (int) $this->getRequest()->getParam('id');
-        $ignore = (string) $this->getRequest()->getParam('ignore') === '1';
-        $finding = $this->findings->get($id);
+        $raw = (string) $this->getRequest()->getParam('ignore');
+        $ignore = $raw === '1';
+        // Only the two values the buttons send; anything else changes nothing.
+        $finding = in_array($raw, ['0', '1'], true) ? $this->findings->get($id) : null;
         if ($finding !== null && $this->findings->setIgnored($id, $ignore)) {
             $this->eventLog->log(
                 $ignore ? 'scan_finding_ignored' : 'scan_finding_restored',

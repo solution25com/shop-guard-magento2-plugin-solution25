@@ -11,6 +11,7 @@ use Magento\Framework\Lock\LockManagerInterface;
 use Solution25\Guard25\Cloud\Cloud;
 use Solution25\Guard25\Cloud\StateStore;
 use Solution25\Guard25\EventLog\EventLog;
+use Solution25\Guard25\Firewall\EarlyFirewall;
 use Solution25\Guard25\Passwords\WeakPasswordAudit;
 use Solution25\Guard25\Support\Quiet;
 
@@ -27,22 +28,26 @@ use Solution25\Guard25\Support\Quiet;
  * Quick scan: only files that are new or changed since the last scan, plus the fast checks.
  *
  * File integrity runs on guard25 cloud too: it compares Magento's own files with the official release, and keeps the
- * fingerprints of the shop's PHP and JavaScript files, so from the second scan on a file that is new or changed is
- * reported until someone marks it as reviewed. Changes inside vendor/ that come with a Composer update are
- * summarised instead of listed one by one. The table guard25_scan_file only remembers size and time of each file,
- * so a quick scan knows which files to look at again.
+ * fingerprints of the shop's PHP and JavaScript files, so after the first complete full scan a file that is new or
+ * changed is reported until someone marks that version of it as reviewed. Changes inside vendor/ that come with a
+ * Composer update are summarised instead of listed one by one. The table guard25_scan_file only remembers size, time
+ * and fingerprint of each file, so a quick scan knows which files to look at again.
  */
 class Scanner
 {
     public const JOB_KEY = 'scan_job';
     public const LAST_KEY = 'scan_last';
     public const SEQ_KEY = 'scan_seq';
+    /** The last full scan whose every file guard25 cloud saw: from then on it lists new and changed files. */
+    public const HISTORY_KEY = 'scan_file_history';
     public const MAX_FILES = 300000;
     public const EVENT = 'guard25_scan_finished';
 
     private const LOCK = 'guard25_scan';
     private const TABLE = 'guard25_scan_file';
     private const CHUNK = 250;
+    /** Longest path guard25 cloud and the guard25_scan_file table take. */
+    private const MAX_PATH = 1024;
     private const SKIP_NAMES = ['node_modules', '.git', '.svn', '.hg', '.idea', '.ddev'];
     private const SKIP_DIRS = ['generated', 'var', 'pub/media/catalog/product/cache', 'pub/static/_cache', 'dev/tests'];
     private const COMPOSER_FILE = 'vendor/composer/installed.json';
@@ -63,7 +68,8 @@ class Scanner
         private readonly DirectoryList $directories,
         private readonly LockManagerInterface $locks,
         private readonly EventLog $eventLog,
-        private readonly EventManager $events
+        private readonly EventManager $events,
+        private readonly EarlyFirewall $firewall
     ) {
     }
 
@@ -147,6 +153,8 @@ class Scanner
             // The scan as guard25 cloud knows it: unique, so a reset of the shop's counter cannot repeat an id.
             'scan_ref' => $id . '-' . time(),
             'release' => null,
+            'packages' => null,
+            'cloud_asked' => false,
             'vendor_changes' => 0,
             'files' => 0,
             'read' => 0,
@@ -360,9 +368,18 @@ class Scanner
         if ($job['release'] === null) {
             $job['release'] = $this->release($root);
         }
+        if (($job['packages'] ?? null) === null) {
+            $job['packages'] = $this->packagesHash($root);
+        }
         $cursor = is_string($job['cursor']) && $job['cursor'] !== '' ? explode('/', $job['cursor']) : [];
         $chunk = [];
         foreach ($this->walk($root, '', $cursor) as $relative) {
+            if (!mb_check_encoding($relative, 'UTF-8') || strlen($relative) > self::MAX_PATH) {
+                // Cannot be sent to guard25 cloud or stored; a name like that has no place in a Magento shop.
+                $shown = mb_strimwidth(mb_scrub($relative, 'UTF-8'), 0, 300, '…');
+                $this->found($job, 'malware', 'name:' . sha1($relative), 'high', (string) __('File name that cannot be checked'), (string) __('The file %1 has a name that is not valid UTF-8 or is longer than %2 characters, so it cannot be checked. Magento never creates names like that; attackers use them to hide files from scanners. Find the file over SSH or SFTP, check it and delete it unless you know what it is.', $shown, self::MAX_PATH));
+                continue;
+            }
             $chunk[] = $relative;
             if (count($chunk) >= self::CHUNK) {
                 $this->checkFiles($job, $root, $chunk);
@@ -424,8 +441,9 @@ class Scanner
     }
 
     /**
-     * Checks a chunk of files: locally against Magento's own copies and the last scan, and on guard25 cloud against
-     * the malware signatures, which never reach the shop.
+     * Checks a chunk of files: the shop finds the files that are new or changed since its last scan, and guard25 cloud
+     * checks them against the malware signatures, the official Magento release and the shop's file history, none of
+     * which reach the shop.
      *
      * @param array<string, mixed> $job
      * @param list<string> $paths
@@ -490,7 +508,7 @@ class Scanner
         ];
         if ($file['baseMd5'] !== '') {
             // Magento ships this file: guard25 cloud compares it with the official release.
-            $file['md5'] = (string) Quiet::call(static fn () => hash_file('md5', $path));
+            $file['md5'] = $this->md5WithoutFirewall($path, $relative);
         }
 
         return $file;
@@ -538,12 +556,27 @@ class Scanner
             return null;
         }
         $read = function (string $relative) use (&$job, $root): ?string {
-            $job['read']++;
+            if (FileTypes::sensitive($relative)) {
+                // Credentials and customer data: guard25 cloud only ever gets the fingerprint.
+                return null;
+            }
             $content = Quiet::call(static fn () => file_get_contents($root . $relative));
+            if (!is_string($content) || (FileTypes::type($relative) === 'other' && !FileTypes::mayCarryCode($content))) {
+                // Data, not code: nothing a malware signature could find, so it stays in the shop.
+                return null;
+            }
+            $job['read']++;
 
-            return is_string($content) ? $content : null;
+            return $content;
         };
-        $context = ['scan' => ['id' => (string) $job['scan_ref'], 'packages' => $this->packagesHash($root)]];
+        $history = $this->state->get(self::HISTORY_KEY);
+        $context = ['scan' => [
+            'id' => (string) $job['scan_ref'],
+            'packages' => (string) $job['packages'],
+            // Until one full scan sent every file, guard25 cloud only records them: nothing is "new" yet.
+            'baseline' => empty($history['scan']),
+            'previousPackages' => (string) ($history['packages'] ?? ''),
+        ]];
         if (is_string($job['release']) && $job['release'] !== '') {
             $context['release'] = $job['release'];
         }
@@ -554,6 +587,7 @@ class Scanner
 
             return null;
         }
+        $job['cloud_asked'] = true;
         if (in_array('release_unavailable', $result['coverage'], true)) {
             $job['coverage'][] = (string) __('Magento\'s own files were compared with the copy in vendor/magento/magento2-base: guard25 cloud could not load Magento %1 from GitHub yet.', (string) $job['release']);
         }
@@ -635,7 +669,7 @@ class Scanner
             $this->found(
                 $job,
                 'malware',
-                'sig:' . $relative,
+                'sig:' . $relative . ':' . $file['hash'],
                 $signature['severity'],
                 (string) __('Malware found: %1', $signature['name'] !== '' ? $signature['name'] : $signature['rule']),
                 $eicar
@@ -649,18 +683,25 @@ class Scanner
         // New or changed since the last scan, by guard25 cloud's history (unless already reported above).
         $hash = $file['hash'];
         $type = $file['type'];
-        if (!$suspect && $history !== null) {
+        $ownLoader = $this->isOwnLoader($root, $relative);
+        if ($ownLoader) {
+            // Shops scanned before guard25 knew its own loader may still have a finding about it.
+            $this->findings->fixItem('files', $relative);
+        }
+        if (!$suspect && $history !== null && !$ownLoader) {
             if ($history === 'files.package_update') {
                 $job['vendor_changes']++;
             } else {
                 // A new file that nobody reviewed yet stays "new" when it changes again.
-                $new = $history === 'files.new' || $this->findings->isOpen('files', 'new:' . $relative);
+                $before = (string) ($file['known']['sha256'] ?? '');
+                $new = $history === 'files.new' || $this->findings->isOpen('files', 'new:' . $relative . ':' . $before)
+                    || $this->findings->isOpen('files', 'new:' . $relative);
                 // One open finding per file: a later change replaces the earlier one (and still counts as new).
                 $this->findings->fixItem('files', $relative);
                 $this->found(
                     $job,
                     'files',
-                    ($new ? 'new:' : 'changed:') . $relative,
+                    ($new ? 'new:' : 'changed:') . $relative . ':' . $hash,
                     'medium',
                     $new ? (string) __('New %1 file since the last scan', $type === 'php' ? 'PHP' : 'JavaScript') : (string) __('%1 file changed since the last scan', $type === 'php' ? 'PHP' : 'JavaScript'),
                     $new
@@ -723,6 +764,38 @@ class Scanner
         }
 
         return '';
+    }
+
+    /**
+     * MD5 of one of Magento's own files as Magento shipped it: without the block guard25's firewall adds to
+     * .user.ini or .htaccess, which would otherwise read as a change to Magento's file.
+     */
+    private function md5WithoutFirewall(string $path, string $relative): string
+    {
+        $name = basename($relative);
+        if ($name !== '.user.ini' && $name !== '.htaccess') {
+            return (string) Quiet::call(static fn () => hash_file('md5', $path));
+        }
+        $content = Quiet::call(static fn () => file_get_contents($path));
+        if (!is_string($content)) {
+            return '';
+        }
+        $content = EarlyFirewall::stripBlock($content, EarlyFirewall::BEGIN, EarlyFirewall::END);
+
+        return hash('md5', EarlyFirewall::stripBlock($content, EarlyFirewall::HT_BEGIN, EarlyFirewall::HT_END));
+    }
+
+    /**
+     * Whether the file is guard25's own firewall loader, exactly as guard25 writes it.
+     */
+    private function isOwnLoader(string $root, string $relative): bool
+    {
+        if ($relative !== EarlyFirewall::LOADER) {
+            return false;
+        }
+        $content = Quiet::call(static fn () => file_get_contents($root . $relative));
+
+        return is_string($content) && in_array($content, $this->firewall->loaderContents(), true);
     }
 
     /**
@@ -891,8 +964,13 @@ class Scanner
         if (in_array('vulnerabilities_failed', $checks, true)) {
             $resolvable = array_values(array_diff($resolvable, ['vulnerabilities']));
         }
-        if ($job['type'] === 'full' && in_array('files', $checks, true) && $job['files'] < self::MAX_FILES) {
+        $complete = $job['type'] === 'full' && in_array('files', $checks, true) && $job['files'] < self::MAX_FILES;
+        if ($complete && empty($job['cloud_failed'])) {
+            // Only when guard25 cloud saw every file: otherwise findings of the files it missed would be closed.
             $resolvable[] = 'malware';
+            if (!empty($job['cloud_asked'])) {
+                $this->state->set(self::HISTORY_KEY, ['scan' => (string) $job['scan_ref'], 'packages' => (string) $job['packages']]);
+            }
         }
         $this->findings->resolveUnseen((int) $job['id'], $resolvable);
 
@@ -905,7 +983,7 @@ class Scanner
 
         $coverage = array_values(array_unique((array) $job['coverage']));
         if ($this->cloud->has('malware_scan')) {
-            $coverage[] = (string) __('Magento\'s own files are compared with the official release, every file that can carry code is checked against malware signatures, and from the second scan on every new or changed PHP and JavaScript file is listed. All three run on guard25 cloud.');
+            $coverage[] = (string) __('Magento\'s own files are compared with the official release, every file that can carry code is checked against malware signatures, and after the first complete full scan every new or changed PHP and JavaScript file is listed. All three run on guard25 cloud.');
             $coverage[] = (string) __('Card-skimmer and obfuscation rules skip vendor/, lib/web/ and pub/static/ (packaged code, where payment modules legitimately read card fields); changes there are found by the file comparison.');
             if (!$this->cloud->has('cloud_check')) {
                 $coverage[] = (string) __('Suspicious files were not checked against guard25 cloud\'s malware intelligence: your plan does not include the cloud check.');

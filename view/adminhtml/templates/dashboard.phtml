@@ -91,7 +91,7 @@ $myIp = $vm->myIp();
             <?php else: ?>
                 <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('Locked')) ?></span></p>
                 <p><?= $escaper->escapeHtml(__('guard25\'s settings, its license, the firewall and security settings of Magento cannot be changed from the browser, not even by an administrator.')) ?></p>
-                <p class="guard25-note"><?= $escaper->escapeHtml(__('To change them, unlock on the server:')) ?> <code>bin/magento guard25:unlock --minutes=30</code></p>
+                <p class="guard25-note"><?= $escaper->escapeHtml(__('To change them, unlock on the server:')) ?> <code class="guard25-nowrap">bin/magento guard25:unlock --minutes=30</code></p>
             <?php endif; ?>
         </div>
         <div class="guard25-card">
@@ -109,7 +109,7 @@ $myIp = $vm->myIp();
                 <ul class="guard25-list">
                     <?php foreach (array_slice($vulnerabilities['items'], 0, 5) as $item): ?>
                         <li>
-                            <span><?= $escaper->escapeHtml($item['package'] . ' ' . $item['version']) ?><br><small><?= $escaper->escapeHtml($item['fixed_in'] !== '' ? __('Fixed in %1', $item['fixed_in']) : __('No fix yet')) ?></small></span>
+                            <span><?= $escaper->escapeHtml($item['package'] . ' ' . $item['version']) ?><br><small><?= $escaper->escapeHtml((($item['cve'] ?? '') !== '' ? $item['cve'] : mb_strimwidth((string) ($item['title'] ?? ''), 0, 60, '…')) . ' · ' . ($item['fixed_in'] !== '' ? __('Fixed in %1', $item['fixed_in']) : __('No fix yet'))) ?></small></span>
                             <span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($item['severity'] === 'unknown' ? 'high' : $item['severity']) ?>"><?= $escaper->escapeHtml($severities[$item['severity']] ?? __('High')) ?></span>
                         </li>
                     <?php endforeach; ?>
@@ -207,6 +207,7 @@ $myIp = $vm->myIp();
         </div>
     </div>
 
+    <?php if ($vm->canSeeActivity()): ?>
     <?php $recent = $vm->recent(); ?>
     <div class="guard25-card">
         <h2><?= $escaper->escapeHtml(__('Recent activity')) ?></h2>
@@ -241,4 +242,5 @@ $myIp = $vm->myIp();
             <p><a href="<?= $escaper->escapeUrl($vm->activityUrl()) ?>"><?= $escaper->escapeHtml(__('View the full activity log')) ?></a></p>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 </div>

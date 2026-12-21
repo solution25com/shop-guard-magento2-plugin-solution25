@@ -52,6 +52,29 @@ class FileTypes
         return $name === '.htaccess' || in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::SCRIPT_EXTENSIONS, true);
     }
 
+    /**
+     * Files that hold credentials or customer data: their content never leaves the shop, only their fingerprint
+     * (Magento's env.php and config.php, Composer's auth.json, .env files, keys and certificates, database dumps and
+     * exports).
+     */
+    public static function sensitive(string $path): bool
+    {
+        $name = strtolower(basename($path));
+
+        return in_array(strtolower($path), ['app/etc/env.php', 'app/etc/config.php', 'auth.json'], true)
+            || $name === 'auth.json' || $name === '.env' || str_starts_with($name, '.env.')
+            || preg_match('/^id_(?:rsa|dsa|ecdsa|ed25519)/', $name) === 1
+            || preg_match('/\.(?:pem|key|p12|pfx|jks|kdbx|sql|sql\.gz|sql\.zip|csv|bak|dump)$/', $name) === 1;
+    }
+
+    /**
+     * Whether a file that is not a script by its name can carry code at all: PHP's opening tag or a script tag.
+     */
+    public static function mayCarryCode(string $content): bool
+    {
+        return str_contains($content, '<?') || stripos($content, '<script') !== false;
+    }
+
     public static function packaged(string $path): bool
     {
         foreach (self::PACKAGED as $prefix) {

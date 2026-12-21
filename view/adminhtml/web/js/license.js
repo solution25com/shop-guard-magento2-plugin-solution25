@@ -44,10 +44,15 @@ define([], function () {
 
             if (reveal && consent && input) {
                 consent.hidden = input.value === '' && !(box && box.checked);
+                if (box) {
+                    // A hidden required box cannot show the browser's message; an empty key is not sent anyway.
+                    box.required = !consent.hidden;
+                }
             }
             if (button) {
                 ready = (!input || isKey(input.value)) && (!box || box.checked);
                 button.setAttribute('data-ready', ready ? 'true' : 'false');
+                button.setAttribute('aria-disabled', ready ? 'false' : 'true');
             }
         }
 
@@ -59,9 +64,17 @@ define([], function () {
                 event.preventDefault();
                 return;
             }
+            if (input && !isKey(input.value)) {
+                // Not a license key: nothing to send; the browser checks the consent box itself.
+                event.preventDefault();
+                input.focus();
+                return;
+            }
             window.setTimeout(function () {
                 if (!event.defaultPrevented) {
                     form.setAttribute('data-g25-sent', '1');
+                    // When the page stays (Esc, a network error), the form works again after a while.
+                    window.setTimeout(function () { form.removeAttribute('data-g25-sent'); }, 15000);
                 }
             }, 0);
         });

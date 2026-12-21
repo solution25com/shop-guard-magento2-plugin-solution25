@@ -129,8 +129,6 @@ class Save extends Action implements HttpPostActionInterface
                 }
             }
         }
-        $this->settings->save($values);
-
         if ($changed !== []) {
             $this->eventLog->log(
                 'settings_changed',
@@ -144,10 +142,17 @@ class Save extends Action implements HttpPostActionInterface
                 ]
             );
         }
+        // Saved after the log entry, so switching email alerts off is itself still emailed.
+        $this->settings->save($values);
         $this->messageManager->addSuccessMessage(__('Settings saved.'));
         if ($recipients['invalid'] !== []) {
             $this->messageManager->addWarningMessage(
                 __('Left out of the alert recipients, not a valid email address: %1', implode(', ', array_slice($recipients['invalid'], 0, 10)))
+            );
+        }
+        if ($recipients['extra'] !== []) {
+            $this->messageManager->addWarningMessage(
+                __('Only the first 10 alert recipients are kept; left out: %1', implode(', ', array_slice($recipients['extra'], 0, 10)))
             );
         }
         foreach (['allowlist' => $allowlist, 'trusted proxies' => $proxies] as $name => $list) {
@@ -188,7 +193,7 @@ class Save extends Action implements HttpPostActionInterface
     /**
      * At most 10 email addresses, from a list separated by commas, spaces or lines.
      *
-     * @return array{valid: list<string>, invalid: list<string>}
+     * @return array{valid: list<string>, invalid: list<string>, extra: list<string>}
      */
     public static function emails(string $text): array
     {
@@ -206,7 +211,7 @@ class Save extends Action implements HttpPostActionInterface
             }
         }
 
-        return ['valid' => array_slice(array_values($valid), 0, 10), 'invalid' => $invalid];
+        return ['valid' => array_slice(array_values($valid), 0, 10), 'invalid' => $invalid, 'extra' => array_slice(array_values($valid), 10)];
     }
 
     private function text(string $param): string

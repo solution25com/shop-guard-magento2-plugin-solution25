@@ -10,7 +10,7 @@ $plan = $block->getData('plan');
 ?>
 <?php if (!$plan->isLicensed()): ?>
     <p><span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
-    <p><?= $escaper->escapeHtml(__('This feature runs with a guard25 license. Two-factor login and IP blocking do not need one.')) ?></p>
+    <p><?= $escaper->escapeHtml(__('This feature runs with a guard25 license. Two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes do not need one.')) ?></p>
     <p><a href="<?= $escaper->escapeUrl($plan->licenseUrl()) ?>"><?= $escaper->escapeHtml(__('About guard25 licenses')) ?></a></p>
 <?php else: ?>
     <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Not in your plan')) ?></span></p>

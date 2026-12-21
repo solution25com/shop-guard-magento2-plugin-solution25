@@ -244,7 +244,8 @@ class SiteChecks
     {
         unset($this->capped['content']);
         $connection = $this->resource->getConnection();
-        $like = static fn (string $column): string => "({$column} LIKE '%<script%' OR {$column} LIKE '%<iframe%' OR {$column} LIKE '%http-equiv%' OR {$column} LIKE '%javascript:%')";
+        $like = static fn (string $column): string => "({$column} LIKE '%<script%' OR {$column} LIKE '%<iframe%' OR {$column} LIKE '%http-equiv%' OR {$column} LIKE '%javascript:%'"
+            . " OR {$column} LIKE '%&lt;script%' OR {$column} LIKE '%&lt;iframe%')";
         $sources = [
             ['core_config_data', ['config_id', 'path', 'scope', 'scope_id', 'value'], 'value', static fn (array $r): array => ['setting:' . $r['config_id'], (string) __('the setting %1 (%2 %3)', $r['path'], $r['scope'], $r['scope_id']), (string) $r['path']]],
             ['cms_block', ['block_id', 'identifier', 'title', 'content'], 'content', static fn (array $r): array => ['block:' . $r['block_id'], (string) __('the CMS block "%1"', $r['title'] ?: $r['identifier']), 'block ' . $r['identifier']]],
@@ -265,11 +266,30 @@ class SiteChecks
             }
             foreach ($rows as $row) {
                 [$key, $where, $item] = $describe($row);
-                $candidates[$key] = [$where, $item, (string) $row[$column]];
+                $candidates[$key] = [$where, $item, self::withPageBuilderHtml((string) $row[$column])];
             }
         }
 
         return $candidates;
+    }
+
+    /**
+     * Page Builder's "HTML Code" element stores its HTML entity-encoded and the storefront decodes it, so the decoded
+     * HTML of those elements is added for the check. Other encoded text stays as it is: the storefront shows it as text.
+     */
+    public static function withPageBuilderHtml(string $html): string
+    {
+        if (!str_contains($html, 'data-content-type="html"')
+            || preg_match_all('#<div\b[^>]*data-content-type="html"[^>]*>(.*?)</div>#is', $html, $matches) < 1) {
+            return $html;
+        }
+        foreach ($matches[1] as $encoded) {
+            if (str_contains($encoded, '&lt;')) {
+                $html .= "\n" . html_entity_decode($encoded, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        }
+
+        return $html;
     }
 
     /**
@@ -378,7 +398,7 @@ class SiteChecks
             return [];
         }
         $issues = [];
-        foreach ($result as $path => $findings) {
+        foreach ($result['findings'] as $path => $findings) {
             $key = $keys[$path] ?? null;
             if ($key === null) {
                 continue;

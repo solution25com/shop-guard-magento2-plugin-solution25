@@ -275,6 +275,13 @@ class Alerts
             return [0, count($rows)];
         };
         if (!$this->cloud->has('email_alerts')) {
+            // A license that cannot be verified right now (its access token is being renewed) keeps the alerts
+            // waiting for two days; without a license or with a plan that lacks email alerts they are dropped.
+            $oldest = min(array_map(static fn (array $row): int => strtotime((string) $row['created_at'] . ' UTC') ?: 0, $rows));
+            if ($this->cloud->isConnected() && !$this->cloud->isLicensed() && $oldest > time() - 2 * 86400) {
+                return [0, 0];
+            }
+
             return $giveUp((string) __('Email alerts are not in your plan.'));
         }
         $alerts = [];

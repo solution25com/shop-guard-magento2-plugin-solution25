@@ -16,7 +16,7 @@ class Disconnect extends AbstractPost
         }
         $result = $this->cloud->disconnect($this->actor());
         if ($result['ok']) {
-            $this->messageManager->addSuccessMessage(__('This shop was disconnected from its guard25 license. Two-factor login and IP blocking keep running.'));
+            $this->messageManager->addSuccessMessage(__('This shop was disconnected from its guard25 license. The free protections keep running: two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes.'));
         } else {
             $this->messageManager->addErrorMessage(Cloud::errorMessage((string) $result['error']));
         }

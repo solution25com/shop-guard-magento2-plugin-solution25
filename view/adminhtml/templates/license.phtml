@@ -78,7 +78,7 @@ $keyForm = static function (string $id, bool $row, string $button) use ($vm, $es
                     <li><?= /* @noEscape */ $icon('check') ?><span><?= $escaper->escapeHtml($line) ?></span></li>
                 <?php endforeach; ?>
             </ul>
-            <p><?= $escaper->escapeHtml(__('Never passwords, file contents or orders. Usernames and IP addresses, also of customers, only in the off-site activity log and the blocked addresses. Disconnect at any time.')) ?></p>
+            <p><?= $escaper->escapeHtml(__('Never passwords or orders, and file contents only as described for the malware scan. Usernames and IP addresses, also of customers, only in the activity history, the email alerts and the blocked addresses. Disconnect at any time.')) ?></p>
             <label class="sg-agree">
                 <input type="checkbox" name="consent" value="1" required>
                 <span><?= $escaper->escapeHtml(__('I agree that guard25 sends this information to my.solution25 (solution25, servers in the EU).')) ?></span>
@@ -155,7 +155,7 @@ $protections = static function (string $plan) use ($vm, $escaper, $icon, $licens
         <p>
             <?= $escaper->escapeHtml($license['active']
                 ? __('What guard25 %1 runs on this shop.', $plan)
-                : __('What guard25 runs on this shop. Two-factor login, IP blocking, the firewall, the configuration lock and the activity log are free; the guard25 cloud services need a license.')) ?>
+                : __('What guard25 runs on this shop. Two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes are free; the guard25 cloud services need a license.')) ?>
         </p>
         <ul class="sg-pl">
             <?php foreach ($vm->protections() as $row): ?>
@@ -191,7 +191,7 @@ $protections = static function (string $plan) use ($vm, $escaper, $icon, $licens
         <div class="sg-ht">
             <?php $logo(); ?>
             <h1 id="g25-title"><?= $escaper->escapeHtml(__('Activate guard25 cloud services.')) ?></h1>
-            <p class="sg-lead"><?= $escaper->escapeHtml(__('Two-factor login, IP blocking, the firewall, the configuration lock, the activity log and the guessable password check already protect this shop, without a license. A guard25 license adds malware and security scans on guard25 cloud, leaked-password protection, firewall rule updates, email alerts, uptime monitoring, vulnerability alerts, the IP reputation feed, the activity history on guard25 cloud with off-site alerts, and security reports.')) ?></p>
+            <p class="sg-lead"><?= $escaper->escapeHtml(__('Two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes already protect this shop, without a license. A guard25 license adds malware and security scans on guard25 cloud, leaked-password protection, firewall rule updates, email alerts, uptime monitoring, vulnerability alerts, the IP reputation feed, the activity history on guard25 cloud with off-site alerts, and security reports.')) ?></p>
         </div>
         <?php $getLicenseButton(); ?>
     </section>
@@ -273,7 +273,7 @@ $protections = static function (string $plan) use ($vm, $escaper, $icon, $licens
                         <?php endif; ?>
                         <button class="sg-pb" type="submit"><?= $escaper->escapeHtml($vm->needsReconnect() ? __('Reconnect') : __('Check now')) ?></button>
                     </form>
-                    <form method="post" action="<?= $escaper->escapeUrl($vm->disconnectUrl()) ?>" data-g25-confirm="<?= $escaper->escapeHtmlAttr(__('Disconnect this shop from its guard25 license? The guard25 cloud services stop; two-factor login and IP blocking keep running.')) ?>">
+                    <form method="post" action="<?= $escaper->escapeUrl($vm->disconnectUrl()) ?>" data-g25-confirm="<?= $escaper->escapeHtmlAttr(__('Disconnect this shop from its guard25 license? The guard25 cloud services stop; two-factor login, IP blocking, the firewall, the configuration lock, the activity log, the guessable password check and account notes keep running.')) ?>">
                         <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
                         <button class="sg-ob red" type="submit"><?= $escaper->escapeHtml(__('Disconnect')) ?></button>
                     </form>

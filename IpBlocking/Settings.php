@@ -41,7 +41,7 @@ class Settings
     ];
 
     /** Settings that switch a protection off when they go from 1 to 0. */
-    public const PROTECTION_SWITCHES = ['login/enabled', 'passwords/leaked', 'passwords/customers', 'scan/auto', 'log/offsite'];
+    public const PROTECTION_SWITCHES = ['login/enabled', 'passwords/leaked', 'passwords/customers', 'scan/auto', 'log/offsite', 'alerts/enabled'];
 
     /** @var array<string, mixed> */
     private array $cache = [];

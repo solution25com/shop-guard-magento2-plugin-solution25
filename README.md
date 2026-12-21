@@ -177,11 +177,15 @@ The scan covers five areas:
 - **Files:** malware signatures, PHP files where only media belongs, Magento files that differ from the official
   release, and new or changed PHP and JavaScript files. All of it runs on guard25 cloud, as in guard25 for WordPress
   and Shopware: the shop sends the path, size and SHA-256 of each file that can carry code, and sends a file's content
-  only when guard25 cloud has not checked that fingerprint before (from any shop). For Magento's own files (those in
+  only when guard25 cloud has not checked that fingerprint before (from any shop). Never the content of files with
+  credentials or customer data (`app/etc/env.php`, `app/etc/config.php`, `auth.json`, `.env` files, keys and
+  certificates, database dumps and CSV exports), and of other non-script files only when they contain `<?` or a
+  script tag; guard25 cloud refuses to ask for those files too. For Magento's own files (those in
   `vendor/magento/magento2-base`) it also sends their MD5, which guard25 cloud compares with the official Magento
   release from GitHub; while that release cannot be loaded, with the shop's copy in vendor/. guard25 cloud keeps the
-  fingerprints of the shop's PHP and JavaScript files to find new and changed ones from the second scan on, so an
-  attacker on the shop cannot reset that history. The module itself contains no signatures and no checksums.
+  fingerprints of the shop's PHP and JavaScript files to find new and changed ones after the first complete full
+  scan. That history is not in the shop's database or files, so deleting or editing them does not erase it. The
+  module itself contains no signatures and no checksums.
 - **Cloud threat check:** SHA-256 fingerprints of suspicious files are compared with guard25 cloud's malware
   intelligence. No file content is sent for it.
 - **Setup (on guard25 cloud):** PHP version, Magento mode, HTTPS, admin address, risky settings, cron, exposed backups
@@ -192,7 +196,8 @@ The scan covers five areas:
 - **Guessable admin passwords (free):** full scans test every active administrator's password hash against the
   passwords attackers try first and against the person's own names. This runs in the shop, because password hashes
   never leave it.
-  It also looks for scripts injected into settings, CMS blocks and pages, email templates and widgets (Magecart).
+- **Injected scripts (security scan, on guard25 cloud):** scripts injected into settings, CMS blocks and pages, email
+  templates and widgets (Magecart).
 - **Known vulnerabilities:** the installed Composer packages (Magento, extensions, libraries) are checked against
   known advisories.
 
@@ -269,7 +274,7 @@ even by a full administrator. They are unlocked for a set time on the server onl
 The License page shows:
 - the plan, its status and how many shops it covers;
 - every feature of the plan and whether it is on;
-- exactly what each feature sends to guard25 cloud: never passwords, file contents or orders;
+- exactly what each feature sends to guard25 cloud: never passwords, orders or the content of files with credentials;
 - the state of the services guard25 cloud runs for the shop: uptime monitoring, off-site log, off-site
   alerts, security reports, vulnerability alerts and IP reputation feed;
 - without an active license, the plan cards (name, price, what each plan adds), loaded from guard25 cloud;
@@ -307,7 +312,7 @@ Commands that change something ask for confirmation unless `--yes` is given.
 
 ## Configuration lock
 
-With the configuration lock (paid plans), these cannot be changed from the admin, not even by a full administrator:
+With the configuration lock (free), these cannot be changed from the admin, not even by a full administrator:
 
 - guard25's settings, license, firewall and two-factor resets (guard25's reset and Magento's own reset button on
   the admin user page);
@@ -315,7 +320,7 @@ With the configuration lock (paid plans), these cannot be changed from the admin
   `web/secure`, `web/unsecure`, `web/cookie` and `dev`.
 
 Someone who steals an admin session therefore cannot switch the protections off. Every refused change is logged as
-a critical event and emailed.
+a critical event, and emailed when the plan includes email alerts.
 
 To make a change, unlock on the server. The unlock ends by itself:
 
@@ -398,8 +403,8 @@ All tables start with `guard25_`:
 - `ip`: failed logins and blocks;
 - `recovery_code`: keyed hashes, never the codes;
 - `password_check`: results only, never passwords or hashes;
-- `finding`, `scan_file`: scan findings, and size and time of each file so a quick scan knows what changed, no file
-  contents (the malware
+- `finding`, `scan_file`: scan findings, and size, time and SHA-256 fingerprint of each file so a quick scan knows
+  what changed, no file contents (the malware
   check sends some file contents to guard25 cloud, see [Security scan](#security-scan), but stores none);
 - `notification`: outbox of security alerts (handed to guard25 cloud) and account notes (mailed by the shop).
 
@@ -408,12 +413,14 @@ Settings are stored in `core_config_data` under `guard25/`.
 ## Tests
 
 ```bash
-# Unit tests
-vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist app/code/Solution25/Guard25/Test/Unit
+# Unit tests (the module installed with Composer; use app/code/Solution25/Guard25 for a copy in app/code)
+vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist vendor/solution25/module-guard25/Test/Unit
 
-# Integration tests (Magento's integration framework; set up dev/tests/integration/etc/install-config-mysql.php first)
-cd dev/tests/integration && ../../../vendor/bin/phpunit -c phpunit.guard25.xml
+# Integration tests (Magento's integration framework; set up dev/tests/integration/etc/install-config-mysql.php and
+# a phpunit configuration whose test suite points to Test/Integration of the module first)
+cd dev/tests/integration && ../../../vendor/bin/phpunit -c <your configuration>
 
-# Before a release: the package must contain no malware signatures or cloud rules (--head checks the latest revision)
-app/code/Solution25/Guard25/bin/check-package.sh
+# Before a release, from a checkout of the module: the package must contain no malware signatures or cloud rules
+# (--head checks the latest revision)
+bin/check-package.sh
 ```

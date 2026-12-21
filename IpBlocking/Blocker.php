@@ -208,10 +208,10 @@ class Blocker
     /**
      * Counts one refused request of a blocked address.
      */
-    public function addHit(string $ip): void
+    public function addHit(string $ip, int $count = 1): void
     {
         try {
-            $this->resource->getConnection()->update($this->table(), ['hits' => new \Zend_Db_Expr('hits + 1')], ['ip = ?' => $ip]);
+            $this->resource->getConnection()->update($this->table(), ['hits' => new \Zend_Db_Expr('hits + ' . max(1, $count))], ['ip = ?' => $ip]);
         } catch (\Throwable) {
             return;
         }
