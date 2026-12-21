@@ -19,8 +19,10 @@ class Check extends AbstractPost
             $this->services->refreshStatus();
         }
         $license = $this->cloud->license();
-        if (in_array($state, Cloud::USABLE, true) && $license['error'] === '') {
-            $this->messageManager->addSuccessMessage(__('License checked.'));
+        if (in_array($state, Cloud::USABLE, true)) {
+            if ($license['error'] === '') {
+                $this->messageManager->addSuccessMessage(__('License checked.'));
+            }
         } else {
             $this->messageManager->addWarningMessage(
                 $license['error'] !== '' ? Cloud::errorMessage($license['error']) : __('The license is not active.')

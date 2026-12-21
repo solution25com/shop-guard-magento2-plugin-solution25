@@ -209,7 +209,8 @@ $protections = static function (string $plan) use ($vm, $escaper, $icon, $licens
     <?php if ($vm->lastError() !== '' && $license['active']): ?>
         <div class="sg-wn warn" role="alert">
             <?= /* @noEscape */ $icon('alert') ?>
-            <p><strong><?= $escaper->escapeHtml(__('Last check failed:')) ?></strong> <?= $escaper->escapeHtml($vm->lastError()) ?></p>
+            <p><strong><?= $escaper->escapeHtml(__('Last check failed:')) ?></strong> <?= $escaper->escapeHtml($vm->lastError()) ?>
+            <?= $escaper->escapeHtml(__('Your license stays active from the previous successful check.')) ?></p>
         </div>
     <?php endif; ?>
 
