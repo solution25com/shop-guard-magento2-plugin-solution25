@@ -168,11 +168,6 @@ class EarlyFirewall
     {
         $was = $this->isEnabled();
         $this->removeFiles();
-        // PHP-FPM keeps reading the old .user.ini for up to 5 minutes, and a missing prepend file breaks
-        // every request: leave an empty loader, which the cron deletes 10 minutes later.
-        if ($was) {
-            file_put_contents($this->loaderFile(), self::OFF_LOADER, LOCK_EX);
-        }
         $this->store->delete(self::STATE_KEY);
         if ($log && $was) {
             $this->eventLog->log('firewall_changed', EventLog::HIGH, (string) __('Firewall before Magento switched off.'), [], $actor);
@@ -186,7 +181,7 @@ class EarlyFirewall
     {
         if (!$this->isEnabled()) {
             $loader = $this->loaderFile();
-            if (is_file($loader) && (string) file_get_contents($loader) === self::OFF_LOADER && filemtime($loader) < time() - 600) {
+            if (is_file($loader) && (string) file_get_contents($loader) === self::OFF_LOADER && filemtime($loader) < time() - self::offLoaderSeconds()) {
                 $this->deleteOwnFile($loader);
             }
 
@@ -219,12 +214,42 @@ class EarlyFirewall
         foreach ($this->serverFiles('htaccess') as $file) {
             self::removeBlock($file, self::HT_BEGIN, self::HT_END);
         }
-        foreach ([$this->loaderFile(), $this->configFile()] as $file) {
-            if (is_file($file)) {
-                $this->deleteOwnFile($file);
-            }
+        $loader = $this->loaderFile();
+        if (is_file($loader) && !is_link($loader) && !$this->writeOffLoader()) {
+            $this->deleteOwnFile($loader);
+        }
+        if (is_file($this->configFile())) {
+            $this->deleteOwnFile($this->configFile());
         }
         $this->removeOldConfigs('');
+    }
+
+    /**
+     * PHP-FPM keeps reading the old .user.ini for user_ini.cache_ttl seconds, and a missing prepend file breaks
+     * every request: the loader is replaced in one step by an empty one, which the cron deletes later. Switching off
+     * again keeps the empty loader as it is.
+     */
+    private function writeOffLoader(): bool
+    {
+        $loader = $this->loaderFile();
+        if ((string) file_get_contents($loader) === self::OFF_LOADER) {
+            return true;
+        }
+        $tmp = $loader . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $done = file_put_contents($tmp, self::OFF_LOADER, LOCK_EX) !== false && rename($tmp, $loader);
+        if (is_file($tmp)) {
+            unlink($tmp);
+        }
+        if ($done && function_exists('opcache_invalidate')) {
+            opcache_invalidate($loader, true);
+        }
+
+        return $done;
+    }
+
+    private static function offLoaderSeconds(): int
+    {
+        return max(600, 2 * (int) ini_get('user_ini.cache_ttl'));
     }
 
     /**

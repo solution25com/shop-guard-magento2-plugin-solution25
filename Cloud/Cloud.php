@@ -499,7 +499,7 @@ class Cloud
 
         $code = self::errorCode($response);
         $status = match (true) {
-            $response['status'] === 401 => self::STATE_DISCONNECTED,
+            $response['status'] === 401 && ($response['body']['error']['code'] ?? null) === 'invalid_token' => self::STATE_DISCONNECTED,
             $code === 'license_inactive' => self::STATE_INACTIVE,
             $code === 'license_key_replaced' => self::STATE_REPLACED,
             $code === 'license_not_found' => self::STATE_INVALID,

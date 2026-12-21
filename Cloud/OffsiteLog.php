@@ -26,6 +26,10 @@ class OffsiteLog
     public const SWITCH_NAME = 'guard25.offsite_log';
     private const BATCH = 200;
     private const BATCHES_PER_RUN = 5;
+    private const MAX_BYTES = 524288;
+    /** How long a missing event ID is looked for: an event whose transaction commits after later events were sent. */
+    private const GAP_SECONDS = 3600;
+    private const MAX_GAPS = 1000;
     private const MAX_KEYS = 32;
     private const MAX_STRING = 2000;
     /** Stored context that is never sent. */
@@ -46,7 +50,8 @@ class OffsiteLog
         private readonly Cloud $cloud,
         private readonly Services $services,
         private readonly Settings $settings,
-        private readonly StateStore $store
+        private readonly StateStore $store,
+        private readonly EventLog $eventLog
     ) {
     }
 
@@ -150,34 +155,29 @@ class OffsiteLog
             if (!$enabled && $final === 0) {
                 return $sentTotal;
             }
+            if ($run === 0) {
+                $gaps = $this->uploadGaps();
+                if ($gaps === null) {
+                    return $sentTotal;
+                }
+                $sentTotal += $gaps;
+            }
             $rows = $this->rows($cursor, $final, self::BATCH);
             if ($rows === []) {
                 return $sentTotal;
             }
-            $events = array_map([self::class, 'map'], $rows);
-            $sent = (int) end($rows)['event_id'];
-
-            $feature = $this->feature();
-            $response = $this->services->call($feature, '/v1/activity', ['events' => $events], 15);
-            if ($response['status'] !== 200) {
-                $this->services->failed($feature, $response);
-                if ($response['status'] === 400) {
-                    // The service refuses this batch for good: skip it, or the copy would stop here forever.
-                    $this->moveCursor($sent);
-                }
-
+            $sent = $this->send($rows);
+            if ($sent === null) {
                 return $sentTotal;
             }
-            $this->services->succeeded($feature);
-            $last = $response['body']['lastId'] ?? null;
-            $last = is_int($last) ? $last : $sent;
-            $this->moveCursor(min(max($last, $cursor), $sent));
+            $this->rememberGaps($cursor, $rows, $sent);
+            $this->moveCursor($sent);
             $state = $this->state();
             $state['uploaded'] = time();
             $this->save($state);
-            $sentTotal += count($rows);
+            $sentTotal += count(array_filter($rows, static fn (array $row): bool => (int) $row['event_id'] <= $sent));
 
-            if (count($rows) < self::BATCH && !($final > 0 && $sent >= $final)) {
+            if ($sent >= (int) end($rows)['event_id'] && count($rows) < self::BATCH && !($final > 0 && $sent >= $final)) {
                 return $sentTotal;
             }
         }
@@ -453,6 +453,133 @@ class OffsiteLog
         return (int) $connection->fetchOne($connection->select()->from($this->table(), ['m' => 'MAX(event_id)']));
     }
 
+    /**
+     * Sends the first events of $rows, as many as fit in one upload. A batch the service refuses is halved until the
+     * one refused event is found; that event is skipped and logged, so one bad row cannot stop the copy. Returns the
+     * last event the service has or skipped, or null to try again later.
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    private function send(array $rows): ?int
+    {
+        $events = $this->fit($rows);
+        $feature = $this->feature();
+        while (true) {
+            $last = (int) $events[count($events) - 1]['id'];
+            $response = $this->services->call($feature, '/v1/activity', ['events' => $events], 15);
+            if ($response['status'] === 200) {
+                $receipt = $response['body']['lastId'] ?? null;
+                if (!is_int($receipt) || $receipt < $last) {
+                    $this->services->failed($feature, ['status' => 502, 'body' => []]);
+
+                    return null;
+                }
+                $this->services->succeeded($feature);
+
+                return $last;
+            }
+            if ($response['status'] === 400 && count($events) > 1) {
+                $events = array_slice($events, 0, intdiv(count($events), 2));
+                continue;
+            }
+            if ($response['status'] === 400) {
+                $this->eventLog->log(
+                    'offsite_event_refused',
+                    EventLog::MEDIUM,
+                    (string) __('guard25 cloud refused event #%1, so it is missing from the off-site copy. It stays in this log.', $last),
+                    ['event_id' => $last]
+                );
+
+                return $last;
+            }
+            $this->services->failed($feature, $response);
+
+            return null;
+        }
+    }
+
+    /**
+     * The first events of $rows that fit in one upload, at least one.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function fit(array $rows): array
+    {
+        $events = [];
+        $bytes = 0;
+        foreach ($rows as $row) {
+            $event = self::map($row);
+            $size = strlen((string) json_encode($event)) + 1;
+            if ($events !== [] && $bytes + $size > self::MAX_BYTES) {
+                break;
+            }
+            $events[] = $event;
+            $bytes += $size;
+        }
+
+        return $events;
+    }
+
+    /**
+     * Remembers the IDs between the cursor and the last sent event that were not in the table yet: their
+     * transaction may still commit.
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    private function rememberGaps(int $cursor, array $rows, int $sent): void
+    {
+        $state = $this->state();
+        $previous = $cursor;
+        foreach ($rows as $row) {
+            $id = (int) $row['event_id'];
+            if ($id > $sent) {
+                break;
+            }
+            for ($missing = $previous + 1; $missing < $id && count($state['gaps']) < 2 * self::MAX_GAPS; $missing++) {
+                $state['gaps'][$missing] = time();
+            }
+            $previous = $id;
+        }
+        $this->save($state);
+    }
+
+    /**
+     * Sends events that were committed after later events had been sent. Returns how many, or null on failure.
+     */
+    private function uploadGaps(): ?int
+    {
+        $state = $this->state();
+        if ($state['gaps'] === []) {
+            return 0;
+        }
+        $connection = $this->resource->getConnection();
+        $rows = array_values($connection->fetchAll(
+            $connection->select()
+                ->from($this->table(), ['event_id', 'event_type', 'severity', 'username', 'ip', 'context', 'created_at'])
+                ->where('event_id IN (?)', array_keys($state['gaps']))
+                ->order('event_id ASC')
+        ));
+        $sentTotal = 0;
+        while ($rows !== []) {
+            $sent = $this->send($rows);
+            if ($sent === null) {
+                return null;
+            }
+            $state = $this->state();
+            foreach ($rows as $index => $row) {
+                if ((int) $row['event_id'] <= $sent) {
+                    unset($state['gaps'][(int) $row['event_id']], $rows[$index]);
+                    $sentTotal++;
+                }
+            }
+            $this->save($state);
+            $rows = array_values($rows);
+        }
+
+        return $sentTotal;
+    }
+
     private function moveCursor(int $id): void
     {
         $state = $this->state();
@@ -464,7 +591,7 @@ class OffsiteLog
      * cursor: last event the service has (null before the first event); final: the "switched off" event, sent as
      * the last one (0: none); resume: switched on again before final was sent; uploaded: time of the last upload.
      *
-     * @return array{cursor: int|null, final: int, resume: int, uploaded: int}
+     * @return array{cursor: int|null, final: int, resume: int, uploaded: int, gaps: array<int, int>}
      */
     public function state(): array
     {
@@ -475,7 +602,26 @@ class OffsiteLog
             'final' => max(0, (int) ($state['final'] ?? 0)),
             'resume' => max(0, (int) ($state['resume'] ?? 0)),
             'uploaded' => (int) ($state['uploaded'] ?? 0),
+            'gaps' => self::openGaps($state['gaps'] ?? []),
         ];
+    }
+
+    /**
+     * Missing event IDs still looked for, at most MAX_GAPS of the newest.
+     *
+     * @return array<int, int>
+     */
+    private static function openGaps(mixed $gaps): array
+    {
+        $open = [];
+        foreach (is_array($gaps) ? $gaps : [] as $id => $since) {
+            if ((int) $id > 0 && time() - (int) $since < self::GAP_SECONDS) {
+                $open[(int) $id] = (int) $since;
+            }
+        }
+        ksort($open);
+
+        return array_slice($open, -self::MAX_GAPS, null, true);
     }
 
     /**

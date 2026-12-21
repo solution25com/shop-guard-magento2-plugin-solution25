@@ -114,6 +114,7 @@ class EventLog
             'license_replaced' => __('License replaced'),
             'license_status_changed' => __('License status changed'),
             'cloud_service_failed' => __('guard25 cloud service unavailable'),
+            'offsite_event_refused' => __('Event refused by guard25 cloud'),
             'lock_changed' => __('Configuration lock changed'),
             'lock_blocked' => __('Change refused by the configuration lock'),
             'alert_failed' => __('Email alert not sent'),
