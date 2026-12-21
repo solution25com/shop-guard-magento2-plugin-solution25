@@ -1,0 +1,320 @@
+<?php
+/**
+ * guard25 → License
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Solution25\Guard25\ViewModel\License $vm
+ */
+$vm = $block->getData('view_model');
+$license = $vm->license();
+$formKey = $block->getFormKey();
+
+$icons = [
+    'external' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 5h5v5"/><path d="M19 5l-8 8"/><path d="M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></svg>',
+    'check' => '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#E6F0DC"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#3F6B2A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    'on' => '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#3F6B2A"/><path d="M7.5 12.3l3 3 6-6.3" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    'off' => '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" fill="#F0F0F1"/><rect x="8.25" y="11" width="7.5" height="6" rx="1.2" fill="none" stroke="#8C8F94" stroke-width="1.6"/><path d="M9.9 11V9.6a2.1 2.1 0 0 1 4.2 0V11" fill="none" stroke="#8C8F94" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    'alert' => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>',
+];
+$icon = static fn (string $name): string => $icons[$name] ?? '';
+
+$logo = static function () use ($vm, $escaper): void {
+    ?>
+    <img class="sg-logo" src="<?= $escaper->escapeUrl($vm->logoUrl()) ?>" width="241" height="62" alt="<?= $escaper->escapeHtmlAttr(__('guard25')) ?>">
+    <?php
+};
+
+$getLicenseButton = static function () use ($vm, $escaper, $icon): void {
+    ?>
+    <a class="sg-wb" href="<?= $escaper->escapeUrl($vm->registrationLink()) ?>" target="_blank" rel="noopener noreferrer">
+        <?= $escaper->escapeHtml(__('Get your license')) ?>
+        <?= /* @noEscape */ $icon('external') ?>
+    </a>
+    <?php
+};
+
+$keyForm = static function (string $id, bool $row, string $button) use ($vm, $escaper, $icon, $formKey): void {
+    $error = $vm->formError($id);
+    $filled = __('Your license key from my.solution25 is filled in. Agree to the data sent, then click “%1”.', $button);
+    ?>
+    <form method="post" action="<?= $escaper->escapeUrl($vm->installUrl()) ?>" class="sg-form" data-g25-form data-g25-key-form
+        <?= $row ? 'data-g25-reveal' : '' ?>
+        data-g25-filled="<?= $escaper->escapeHtmlAttr($filled) ?>"
+        data-g25-invalid="<?= $escaper->escapeHtmlAttr(__('The link did not contain a guard25 license key. Copy your key on my.solution25 and paste it here.')) ?>">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+        <input type="hidden" name="form" value="<?= $escaper->escapeHtmlAttr($id) ?>">
+        <?php if ($row): ?>
+            <label class="sg-sr" for="<?= $escaper->escapeHtmlAttr($id) ?>-key"><?= $escaper->escapeHtml(__('License key')) ?></label>
+            <div class="sg-row">
+        <?php else: ?>
+            <label class="sg-lb" for="<?= $escaper->escapeHtmlAttr($id) ?>-key"><?= $escaper->escapeHtml(__('License key')) ?></label>
+        <?php endif; ?>
+        <input class="sg-in" id="<?= $escaper->escapeHtmlAttr($id) ?>-key" name="license_key" type="text" required
+               autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="48"
+               placeholder="S25-MG-XXXXXX-XXXXXX-XXXXXX-XXXXXX"
+               <?php if ($error !== ''): ?>aria-invalid="true" aria-describedby="<?= $escaper->escapeHtmlAttr($id) ?>-error"<?php endif; ?>>
+        <?php if ($row): ?>
+                <button class="sg-ob" type="submit"><?= $escaper->escapeHtml($button) ?></button>
+            </div>
+        <?php endif; ?>
+        <?php if ($error !== ''): ?>
+            <div class="sg-err" id="<?= $escaper->escapeHtmlAttr($id) ?>-error" role="alert" data-g25-error>
+                <?= /* @noEscape */ $icon('alert') ?>
+                <p><?= $escaper->escapeHtml($error) ?></p>
+            </div>
+        <?php endif; ?>
+        <p class="sg-filled" role="status" data-g25-status></p>
+        <div class="sg-data" data-g25-consent>
+            <b><?= $escaper->escapeHtml(__('While connected, this shop sends my.solution25 once an hour:')) ?></b>
+            <ul>
+                <?php foreach ($vm->dataAlways() as $line): ?>
+                    <li><?= /* @noEscape */ $icon('check') ?><span><?= $escaper->escapeHtml($line) ?></span></li>
+                <?php endforeach; ?>
+            </ul>
+            <b class="sg-data__more"><?= $escaper->escapeHtml(__('Only if your plan includes the feature:')) ?></b>
+            <ul>
+                <?php foreach ($vm->dataByPlan() as $line): ?>
+                    <li><?= /* @noEscape */ $icon('check') ?><span><?= $escaper->escapeHtml($line) ?></span></li>
+                <?php endforeach; ?>
+            </ul>
+            <p><?= $escaper->escapeHtml(__('Never passwords, file contents or orders. Usernames and IP addresses, also of customers, only in the off-site activity log and the blocked addresses. Disconnect at any time.')) ?></p>
+            <label class="sg-agree">
+                <input type="checkbox" name="consent" value="1" required>
+                <span><?= $escaper->escapeHtml(__('I agree that guard25 sends this information to my.solution25 (solution25, servers in the EU).')) ?></span>
+            </label>
+        </div>
+        <?php if (!$row): ?>
+            <button class="sg-pb" type="submit"><?= $escaper->escapeHtml($button) ?></button>
+        <?php endif; ?>
+        <p class="sg-legal">
+            <?= $escaper->escapeHtml(__('The guard25')) ?>
+            <a href="<?= $escaper->escapeUrl($vm->termsUrl()) ?>" target="_blank" rel="noopener noreferrer"><?= $escaper->escapeHtml(__('Terms of Use')) ?></a>
+            <?= $escaper->escapeHtml(__('apply')) ?> ·
+            <a href="<?= $escaper->escapeUrl($vm->privacyUrl()) ?>" target="_blank" rel="noopener noreferrer"><?= $escaper->escapeHtml(__('Privacy information')) ?></a>
+        </p>
+    </form>
+    <?php
+};
+
+$plansSection = static function () use ($vm, $escaper, $icon): void {
+    if (!$vm->showPlans()) {
+        return;
+    }
+    $catalog = $vm->plans();
+    ?>
+    <section class="sg-card sg-full sg-plans" aria-labelledby="g25-plans-title">
+        <div class="sg-plans__head">
+            <div>
+                <h2 id="g25-plans-title"><?= $escaper->escapeHtml(__('Pick the protection your shop needs.')) ?></h2>
+                <p><?= $escaper->escapeHtml(__('Each plan includes everything in the plan before it. One license protects one shop. Prices excl. VAT.')) ?></p>
+            </div>
+            <a class="sg-ob" href="<?= $escaper->escapeUrl($vm->registrationLink()) ?>" target="_blank" rel="noopener noreferrer">
+                <?= $escaper->escapeHtml(__('Compare plans')) ?>
+                <?= /* @noEscape */ $icon('external') ?>
+            </a>
+        </div>
+        <?php if (!$catalog['available']): ?>
+            <p class="sg-plans__missing"><?= $escaper->escapeHtml(__('The plans could not be loaded right now. Compare them on my.solution25.')) ?></p>
+        <?php else: ?>
+            <div class="sg-plans__list">
+                <?php foreach ($catalog['plans'] as $plan): ?>
+                    <article class="sg-plan<?= $plan['recommended'] ? ' is-popular' : '' ?>">
+                        <?php if ($plan['recommended']): ?>
+                            <span class="sg-plan__tag"><?= $escaper->escapeHtml(__('Recommended')) ?></span>
+                        <?php endif; ?>
+                        <h3><?= $escaper->escapeHtml($plan['name']) ?><?php if ($plan['current']): ?> <span class="sg-badge"><?= $escaper->escapeHtml(__('Your plan')) ?></span><?php endif; ?></h3>
+                        <?php if ($plan['tagline'] !== ''): ?>
+                            <p class="sg-plan__tagline"><?= $escaper->escapeHtml($plan['tagline']) ?></p>
+                        <?php endif; ?>
+                        <?php if ($plan['audience'] !== ''): ?>
+                            <p class="sg-plan__audience"><?= $escaper->escapeHtml($plan['audience']) ?></p>
+                        <?php endif; ?>
+                        <?php if ($plan['price'] !== ''): ?>
+                            <p class="sg-plan__price"><b><?= $escaper->escapeHtml($plan['price']) ?></b> <?= $escaper->escapeHtml(__('/ year')) ?></p>
+                        <?php endif; ?>
+                        <span class="sg-plan__shops"><?= $escaper->escapeHtml(__('1 shop')) ?></span>
+                        <p class="sg-plan__plus"><?= $escaper->escapeHtml($plan['base'] !== '' ? __('Everything in %1, plus', $plan['base']) : __('Included')) ?></p>
+                        <ul>
+                            <?php foreach ($plan['lines'] as $line): ?>
+                                <li><?= /* @noEscape */ $icon('check') ?><span><?= $escaper->escapeHtml($line) ?></span></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
+    <?php
+};
+
+$protections = static function (string $plan) use ($vm, $escaper, $icon, $license): void {
+    ?>
+    <section class="sg-card" aria-labelledby="g25-protection-title">
+        <h2 id="g25-protection-title"><?= $escaper->escapeHtml(__('Your protection')) ?></h2>
+        <p>
+            <?= $escaper->escapeHtml($license['active']
+                ? __('What guard25 %1 runs on this shop.', $plan)
+                : __('What guard25 runs on this shop. Two-factor login, IP blocking, the firewall, the configuration lock and the activity log are free; the guard25 cloud services need a license.')) ?>
+        </p>
+        <ul class="sg-pl">
+            <?php foreach ($vm->protections() as $row): ?>
+                <li class="<?= $row['on'] ? 'is-on' : 'is-off' ?>">
+                    <?= /* @noEscape */ $icon($row['on'] ? 'on' : 'off') ?>
+                    <span class="sg-fn"><?= $escaper->escapeHtml($row['name']) ?></span>
+                    <span class="sg-st"><?= $escaper->escapeHtml($row['label']) ?></span>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+        <?php if ($vm->canUpgrade()): ?>
+            <a class="sg-ob sg-up" href="<?= $escaper->escapeUrl($vm->registrationLink()) ?>" target="_blank" rel="noopener noreferrer">
+                <?= $escaper->escapeHtml(__('Upgrade your plan')) ?>
+                <?= /* @noEscape */ $icon('external') ?>
+            </a>
+        <?php endif; ?>
+    </section>
+    <?php
+};
+?>
+<div class="guard25-license" data-g25-license
+     data-mage-init='<?= $escaper->escapeHtmlAttr(json_encode(['Solution25_Guard25/js/license' => []])) ?>'>
+
+<?php if (!$vm->isConfigured()): ?>
+    <div class="sg-wn err" role="alert">
+        <?= /* @noEscape */ $icon('alert') ?>
+        <p><?= $escaper->escapeHtml(__('Licensing is not available on this installation.')) ?></p>
+    </div>
+<?php endif; ?>
+
+<?php if (!$vm->isConnected()): ?>
+    <section class="sg-hero" aria-labelledby="g25-title">
+        <div class="sg-ht">
+            <?php $logo(); ?>
+            <h1 id="g25-title"><?= $escaper->escapeHtml(__('Activate guard25 cloud services.')) ?></h1>
+            <p class="sg-lead"><?= $escaper->escapeHtml(__('Two-factor login, IP blocking, the firewall, the configuration lock, the activity log and the guessable password check already protect this shop, without a license. A guard25 license adds malware and security scans on guard25 cloud, leaked-password protection, firewall rule updates, email alerts, uptime monitoring, vulnerability alerts, the IP reputation feed, the activity history on guard25 cloud with off-site alerts, and security reports.')) ?></p>
+        </div>
+        <?php $getLicenseButton(); ?>
+    </section>
+
+    <section class="sg-card sg-full" id="g25-install" aria-labelledby="g25-install-title">
+        <h2 id="g25-install-title"><?= $escaper->escapeHtml(__('Install an existing license')) ?></h2>
+        <p><?= $escaper->escapeHtml(__('Bought guard25 on my.solution25, or moving it to this shop? Paste your license key.')) ?></p>
+        <?php $keyForm('g25-install', false, (string) __('Install license')); ?>
+    </section>
+
+    <div class="sg-full"><?php $protections(''); ?></div>
+    <?php $plansSection(); ?>
+<?php else: ?>
+    <?php $plan = $vm->planName(); ?>
+    <?php if ($vm->lastError() !== '' && $license['active']): ?>
+        <div class="sg-wn warn" role="alert">
+            <?= /* @noEscape */ $icon('alert') ?>
+            <p><strong><?= $escaper->escapeHtml(__('Last check failed:')) ?></strong> <?= $escaper->escapeHtml($vm->lastError()) ?></p>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($license['active']): ?>
+        <section class="sg-hero" aria-labelledby="g25-title">
+            <div class="sg-ht">
+                <?php $logo(); ?>
+                <h1 id="g25-title"><?= $escaper->escapeHtml(__('guard25 %1 · %2', $plan, $vm->stateLabel())) ?></h1>
+                <p class="sg-lead"><?= $escaper->escapeHtml($vm->heroLead()) ?></p>
+            </div>
+        </section>
+    <?php else: ?>
+        <section class="sg-hero is-off" aria-labelledby="g25-title">
+            <div class="sg-ht">
+                <?php $logo(); ?>
+                <h1 id="g25-title"><?= $escaper->escapeHtml(__('The guard25 cloud services are paused.')) ?></h1>
+                <p class="sg-lead"><?= $escaper->escapeHtml($vm->pausedHelp()) ?></p>
+            </div>
+            <div class="sg-ha">
+                <?php $getLicenseButton(); ?>
+                <a class="sg-ln" href="#g25-change"><?= $escaper->escapeHtml(__('Install another license')) ?></a>
+            </div>
+        </section>
+    <?php endif; ?>
+
+    <div class="sg-grid">
+        <div>
+            <section class="sg-card" aria-labelledby="g25-license-title">
+                <h2 id="g25-license-title"><?= $escaper->escapeHtml(__('License')) ?></h2>
+                <dl class="sg-dl">
+                    <dt><?= $escaper->escapeHtml(__('Plan')) ?></dt>
+                    <dd><span class="sg-badge"><?= $escaper->escapeHtml($plan) ?></span></dd>
+                    <dt><?= $escaper->escapeHtml(__('Status')) ?></dt>
+                    <dd><span class="sg-on <?= $escaper->escapeHtmlAttr($vm->statusTone()) ?>"><i aria-hidden="true"></i><?= $escaper->escapeHtml($vm->stateLabel()) ?></span></dd>
+                    <?php if ($license['licensed_to'] !== ''): ?>
+                        <dt><?= $escaper->escapeHtml(__('Licensed to')) ?></dt>
+                        <dd><?= $escaper->escapeHtml($license['licensed_to']) ?></dd>
+                    <?php endif; ?>
+                    <?php if ($license['key_hint'] !== ''): ?>
+                        <dt><?= $escaper->escapeHtml(__('License key')) ?></dt>
+                        <dd><code><?= $escaper->escapeHtml($license['key_hint']) ?></code></dd>
+                    <?php endif; ?>
+                    <?php if ($license['shop_limit'] > 0): ?>
+                        <dt><?= $escaper->escapeHtml(__('Shops')) ?></dt>
+                        <dd><?= $escaper->escapeHtml(__('%1 of %2 used', $license['shops_used'], $license['shop_limit'])) ?></dd>
+                    <?php endif; ?>
+                    <?php if ($license['paid_until'] > 0): ?>
+                        <dt><?= $escaper->escapeHtml(__('Paid until')) ?></dt>
+                        <dd><?= $escaper->escapeHtml($vm->date((int) $license['paid_until'])) ?></dd>
+                    <?php endif; ?>
+                    <dt><?= $escaper->escapeHtml(__('Last check')) ?></dt>
+                    <dd><?= $escaper->escapeHtml($vm->lastCheck()) ?></dd>
+                    <dt><?= $escaper->escapeHtml(__('Site ID')) ?></dt>
+                    <dd><code><?= $escaper->escapeHtml($license['instance_id']) ?></code></dd>
+                </dl>
+                <div class="sg-bt">
+                    <form method="post" action="<?= $escaper->escapeUrl($vm->checkUrl()) ?>">
+                        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+                        <?php if ($vm->needsReconnect()): ?>
+                            <input type="hidden" name="reconnect" value="1">
+                        <?php endif; ?>
+                        <button class="sg-pb" type="submit"><?= $escaper->escapeHtml($vm->needsReconnect() ? __('Reconnect') : __('Check now')) ?></button>
+                    </form>
+                    <form method="post" action="<?= $escaper->escapeUrl($vm->disconnectUrl()) ?>" data-g25-confirm="<?= $escaper->escapeHtmlAttr(__('Disconnect this shop from its guard25 license? The guard25 cloud services stop; two-factor login and IP blocking keep running.')) ?>">
+                        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+                        <button class="sg-ob red" type="submit"><?= $escaper->escapeHtml(__('Disconnect')) ?></button>
+                    </form>
+                    <a class="sg-ob" href="<?= $escaper->escapeUrl($vm->portalUrl()) ?>" target="_blank" rel="noopener noreferrer">
+                        <?= $escaper->escapeHtml(__('Manage on my.solution25')) ?>
+                        <?= /* @noEscape */ $icon('external') ?>
+                    </a>
+                </div>
+            </section>
+
+            <section class="sg-card sg-ch" id="g25-change" aria-labelledby="g25-change-title">
+                <h2 id="g25-change-title"><?= $escaper->escapeHtml($license['active'] ? __('Change your license') : __('Install another license')) ?></h2>
+                <p><?= $escaper->escapeHtml(__('Bought a bigger plan or renewed your key? Paste the new key. It replaces the license this shop uses.')) ?></p>
+                <?php $keyForm('g25-change', true, (string) __('Replace license')); ?>
+            </section>
+        </div>
+
+        <?php $protections($plan); ?>
+    </div>
+
+    <?php if ($license['active']): ?>
+        <section class="sg-card sg-full sg-svc" aria-labelledby="g25-services-title">
+            <h2 id="g25-services-title"><?= $escaper->escapeHtml(__('guard25 cloud services')) ?></h2>
+            <p><?= $escaper->escapeHtml($vm->servicesIntro()) ?></p>
+            <ul class="sg-pl">
+                <?php foreach ($vm->serviceRows() as $row): ?>
+                    <li class="<?= $row['tone'] !== '' ? 'is-on' : 'is-off' ?>">
+                        <?= /* @noEscape */ $icon($row['tone'] !== '' ? 'on' : 'off') ?>
+                        <span class="sg-fn"><?= $escaper->escapeHtml($row['name']) ?></span>
+                        <span class="sg-st">
+                            <?php if ($row['tone'] !== ''): ?>
+                                <span class="sg-on <?= $escaper->escapeHtmlAttr($row['tone']) ?>"><i aria-hidden="true"></i><?= $escaper->escapeHtml($row['value']) ?></span>
+                            <?php else: ?>
+                                <?= $escaper->escapeHtml($row['value']) ?>
+                            <?php endif; ?>
+                        </span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+    <?php endif; ?>
+    <?php $plansSection(); ?>
+<?php endif; ?>
+</div>

@@ -1,0 +1,128 @@
+<?php
+/**
+ * guard25 → Activity Log
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\Activity $vm */
+$vm = $block->getData('view_model');
+$severities = $vm->severities();
+$columns = [
+    'created_at' => __('Time'),
+    'severity' => __('Severity'),
+    'event_type' => __('Event'),
+    'message' => __('Details'),
+    'username' => __('User'),
+    'ip' => __('IP address'),
+];
+?>
+<div class="guard25">
+
+<?php $ip = $vm->filter('ip'); ?>
+<form class="guard25-filters" method="get" action="<?= $escaper->escapeUrl($vm->formUrl()) ?>" role="search">
+    <label class="guard25-sr" for="g25-filter-severity"><?= $escaper->escapeHtml(__('Filter by severity')) ?></label>
+    <select class="admin__control-select" name="severity" id="g25-filter-severity">
+        <option value=""><?= $escaper->escapeHtml(__('All severities')) ?></option>
+        <?php foreach ($severities as $key => $label): ?>
+            <option value="<?= $escaper->escapeHtmlAttr($key) ?>"<?= $vm->filter('severity') === $key ? ' selected' : '' ?>><?= $escaper->escapeHtml($label) ?></option>
+        <?php endforeach; ?>
+    </select>
+
+    <label class="guard25-sr" for="g25-filter-type"><?= $escaper->escapeHtml(__('Filter by event')) ?></label>
+    <select class="admin__control-select" name="event_type" id="g25-filter-type">
+        <option value=""><?= $escaper->escapeHtml(__('All events')) ?></option>
+        <?php foreach ($vm->eventTypes() as $key => $label): ?>
+            <option value="<?= $escaper->escapeHtmlAttr($key) ?>"<?= $vm->filter('event_type') === $key ? ' selected' : '' ?>><?= $escaper->escapeHtml($label) ?></option>
+        <?php endforeach; ?>
+    </select>
+
+    <label class="guard25-sr" for="g25-filter-search"><?= $escaper->escapeHtml(__('Search log')) ?></label>
+    <input class="admin__control-text" type="search" name="s" id="g25-filter-search" maxlength="200"
+           value="<?= $escaper->escapeHtmlAttr($vm->filter('s')) ?>"
+           placeholder="<?= $escaper->escapeHtmlAttr(__('Search details, user or IP')) ?>">
+
+    <?php if ($ip !== ''): ?>
+        <input type="hidden" name="ip" value="<?= $escaper->escapeHtmlAttr($ip) ?>">
+    <?php endif; ?>
+    <button class="action-secondary" type="submit"><?= $escaper->escapeHtml(__('Filter')) ?></button>
+
+    <?php if ($ip !== ''): ?>
+        <span class="guard25-filter-chip">
+            <?= $escaper->escapeHtml(__('IP:')) ?> <code><?= $escaper->escapeHtml($ip) ?></code>
+            <a href="<?= $escaper->escapeUrl($vm->link(['ip' => '', 'p' => ''])) ?>"><?= $escaper->escapeHtml(__('Clear')) ?></a>
+        </span>
+    <?php endif; ?>
+    <?php if ($vm->isFiltered()): ?>
+        <a class="guard25-reset" href="<?= $escaper->escapeUrl($vm->formUrl()) ?>"><?= $escaper->escapeHtml(__('Show everything')) ?></a>
+    <?php endif; ?>
+</form>
+
+<p class="guard25-count">
+    <?= $escaper->escapeHtml(__('%1 entries', number_format($vm->total()))) ?>
+</p>
+
+<div class="guard25-table-wrap">
+<table class="guard25-table">
+    <thead>
+        <tr>
+            <?php foreach ($columns as $column => $label): ?>
+                <?php if ($column === 'message'): ?>
+                    <th scope="col"><?= $escaper->escapeHtml($label) ?></th>
+                <?php else: ?>
+                    <?php $sort = $vm->sort($column); ?>
+                    <th scope="col"<?= $sort['active'] ? ' aria-sort="' . ($sort['order'] === 'asc' ? 'ascending' : 'descending') . '"' : '' ?>>
+                        <a class="guard25-sort<?= $sort['active'] ? ' is-' . $escaper->escapeHtmlAttr($sort['order']) : '' ?>" href="<?= $escaper->escapeUrl($sort['url']) ?>"><?= $escaper->escapeHtml($label) ?></a>
+                    </th>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </tr>
+    </thead>
+    <tbody>
+        <?php if ($vm->items() === []): ?>
+            <tr><td colspan="6" class="guard25-empty"><?= $escaper->escapeHtml($vm->isFiltered() ? __('No log entries match.') : __('Nothing has been logged yet.')) ?></td></tr>
+        <?php endif; ?>
+        <?php foreach ($vm->items() as $event): ?>
+            <?php
+            $severity = (string) $event['severity'];
+            $userUrl = $vm->userUrl($event['user_id']);
+            ?>
+            <tr>
+                <td class="guard25-nowrap"><?= $escaper->escapeHtml($vm->time((string) $event['created_at'])) ?></td>
+                <td><span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr(isset($severities[$severity]) ? $severity : 'high') ?>"><?= $escaper->escapeHtml($severities[$severity] ?? __('Severity unknown')) ?></span></td>
+                <td><?= $escaper->escapeHtml($vm->typeLabel((string) $event['event_type'])) ?></td>
+                <td class="guard25-message"><?= $escaper->escapeHtml((string) $event['message']) ?></td>
+                <td>
+                    <?php if ((string) $event['username'] === ''): ?>
+                        &mdash;
+                    <?php elseif ($userUrl !== ''): ?>
+                        <a href="<?= $escaper->escapeUrl($userUrl) ?>"><?= $escaper->escapeHtml((string) $event['username']) ?></a>
+                    <?php else: ?>
+                        <?= $escaper->escapeHtml((string) $event['username']) ?>
+                    <?php endif; ?>
+                </td>
+                <td>
+                    <?php if ((string) $event['ip'] === ''): ?>
+                        &mdash;
+                    <?php else: ?>
+                        <a href="<?= $escaper->escapeUrl($vm->link(['ip' => (string) $event['ip'], 'p' => ''])) ?>"><code><?= $escaper->escapeHtml((string) $event['ip']) ?></code></a>
+                    <?php endif; ?>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+
+<?php if ($vm->pages() > 1): ?>
+    <nav class="guard25-pages" aria-label="<?= $escaper->escapeHtmlAttr(__('Pages')) ?>">
+        <?php if ($vm->page() > 1): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($vm->link(['p' => $vm->page() - 1])) ?>"><?= $escaper->escapeHtml(__('Previous')) ?></a>
+        <?php endif; ?>
+        <span><?= $escaper->escapeHtml(__('Page %1 of %2', $vm->page(), $vm->pages())) ?></span>
+        <?php if ($vm->page() < $vm->pages()): ?>
+            <a class="action-secondary" href="<?= $escaper->escapeUrl($vm->link(['p' => $vm->page() + 1])) ?>"><?= $escaper->escapeHtml(__('Next')) ?></a>
+        <?php endif; ?>
+    </nav>
+<?php endif; ?>
+</div>

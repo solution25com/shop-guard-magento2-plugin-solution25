@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
+    <group id="guard25">
+        <job name="guard25_license_check" instance="Solution25\Guard25\Cron\LicenseCheck" method="execute">
+            <schedule>17 * * * *</schedule>
+        </job>
+        <job name="guard25_code_change_check" instance="Solution25\Guard25\Cron\CodeChangeCheck" method="execute">
+            <schedule>*/5 * * * *</schedule>
+        </job>
+        <job name="guard25_log_retention" instance="Solution25\Guard25\Cron\LogRetention" method="execute">
+            <schedule>41 3 * * *</schedule>
+        </job>
+        <job name="guard25_cloud_sync" instance="Solution25\Guard25\Cron\CloudSync" method="execute">
+            <schedule>*/10 * * * *</schedule>
+        </job>
+        <job name="guard25_scan" instance="Solution25\Guard25\Cron\Scan" method="execute">
+            <schedule>*/5 * * * *</schedule>
+        </job>
+        <job name="guard25_every_minute" instance="Solution25\Guard25\Cron\EveryMinute" method="execute">
+            <schedule>* * * * *</schedule>
+        </job>
+        <job name="guard25_security_report" instance="Solution25\Guard25\Cron\Reports" method="execute">
+            <schedule>23 * * * *</schedule>
+        </job>
+        <job name="guard25_weekly_summary" instance="Solution25\Guard25\Cron\Reports" method="digest">
+            <schedule>0 7 * * 1</schedule>
+        </job>
+    </group>
+</config>

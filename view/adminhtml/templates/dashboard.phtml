@@ -1,0 +1,244 @@
+<?php
+/**
+ * guard25 → Dashboard (cards of the WooCommerce guard25 dashboard)
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\Dashboard $vm */
+$vm = $block->getData('view_model');
+/** @var \Solution25\Guard25\ViewModel\Activity $activity */
+$activity = $block->getData('activity');
+/** @var \Solution25\Guard25\ViewModel\Plan $plan */
+$plan = $block->getData('plan');
+
+$notInPlan = static fn (): string => $block->getLayout()->createBlock(\Magento\Backend\Block\Template::class)
+    ->setTemplate('Solution25_Guard25::partials/not-in-plan.phtml')
+    ->setData('plan', $plan)
+    ->toHtml();
+$severities = $activity->severities();
+$vulnerabilities = $vm->vulnerabilities();
+$myIp = $vm->myIp();
+?>
+<div class="guard25">
+    <?php if (($vm->has('malware_scan') || $vm->has('security_scan')) && $vm->scan()['counts']['critical'] > 0): ?>
+        <div class="guard25-banner" role="alert">
+            <strong><?= $escaper->escapeHtml(__('SECURITY ALERT')) ?></strong>
+            <?= $escaper->escapeHtml(__('The security scan found %1 critical problem(s).', $vm->scan()['counts']['critical'])) ?>
+            <a href="<?= $escaper->escapeUrl($vm->url('guard25/scan/index')) ?>" style="color:#fff;text-decoration:underline"><?= $escaper->escapeHtml(__('Open the scan')) ?></a>
+        </div>
+    <?php endif; ?>
+    <p class="guard25-planline">
+        <?= $escaper->escapeHtml(__('Your plan:')) ?>
+        <a class="guard25-plan" href="<?= $escaper->escapeUrl($plan->licenseUrl()) ?>"><?= $escaper->escapeHtml($plan->label()) ?></a>
+    </p>
+
+    <div class="guard25-cards">
+        <?php foreach ($vm->stats() as $stat): ?>
+            <a class="guard25-card guard25-stat" href="<?= $escaper->escapeUrl($stat['url']) ?>">
+                <span class="guard25-stat-value"><?= $escaper->escapeHtml(number_format($stat['value'])) ?></span>
+                <span class="guard25-stat-label"><?= $escaper->escapeHtml($stat['label']) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="guard25-columns">
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Malware and security scan')) ?></h2>
+            <?php if (!$vm->has('malware_scan') && !$vm->has('security_scan')): ?>
+                <?= /* @noEscape */ $notInPlan() ?>
+            <?php else: ?>
+                <?php $scan = $vm->scan(); ?>
+                <?php if ($scan['last'] === null): ?>
+                    <p><span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Never scanned')) ?></span></p>
+                    <p><?= $escaper->escapeHtml(__('The first full scan runs with cron within the next minutes, or start it now.')) ?></p>
+                <?php elseif ($scan['counts']['total'] === 0): ?>
+                    <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('No open problems')) ?></span></p>
+                <?php else: ?>
+                    <p>
+                        <?php foreach (['critical', 'high', 'medium', 'low'] as $severity): ?>
+                            <?php if ($scan['counts'][$severity] > 0): ?>
+                                <span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($severity) ?>"><?= $escaper->escapeHtml($scan['counts'][$severity] . ' ' . $severities[$severity]) ?></span>
+                            <?php endif; ?>
+                        <?php endforeach; ?>
+                    </p>
+                <?php endif; ?>
+                <?php if ($scan['last'] !== null): ?>
+                    <p><?= $escaper->escapeHtml(__('Last %1 scan: %2.', $scan['last']['type'] === 'full' ? __('full') : __('quick'), $block->formatDate(gmdate('Y-m-d H:i:s', (int) $scan['last']['finished']) . ' UTC', \IntlDateFormatter::MEDIUM, true))) ?></p>
+                <?php endif; ?>
+                <p><a href="<?= $escaper->escapeUrl($vm->url('guard25/scan/index')) ?>"><?= $escaper->escapeHtml(__('Open the scan')) ?></a></p>
+            <?php endif; ?>
+        </div>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Firewall before Magento')) ?></h2>
+            <?php if (!$vm->has('firewall')): ?>
+                <?= /* @noEscape */ $notInPlan() ?>
+            <?php else: ?>
+                <?php $firewall = $vm->firewall(); ?>
+                <p><span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($firewall['state'] === 'active' ? 'ok' : ($firewall['state'] === 'off' || $firewall['state'] === 'pending' ? 'medium' : 'high')) ?>"><?= $escaper->escapeHtml($firewall['label']) ?></span></p>
+                <p><?= $escaper->escapeHtml($firewall['detail']) ?></p>
+                <p><a href="<?= $escaper->escapeUrl($vm->url('guard25/firewall/index')) ?>"><?= $escaper->escapeHtml(__('Open the firewall')) ?></a></p>
+            <?php endif; ?>
+        </div>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Configuration lock')) ?></h2>
+            <?php if (!$vm->has('config_lock')): ?>
+                <?= /* @noEscape */ $notInPlan() ?>
+            <?php elseif (($until = $vm->unlockedUntil()) > 0): ?>
+                <p><span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Unlocked')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('Security settings can be changed from the browser until %1. It locks again by itself.', $block->formatDate(gmdate('Y-m-d H:i:s', $until) . ' UTC', \IntlDateFormatter::MEDIUM, true))) ?></p>
+                <p class="guard25-note"><?= $escaper->escapeHtml(__('Lock now on the server:')) ?> <code>bin/magento guard25:lock</code></p>
+            <?php else: ?>
+                <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('Locked')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('guard25\'s settings, its license, the firewall and security settings of Magento cannot be changed from the browser, not even by an administrator.')) ?></p>
+                <p class="guard25-note"><?= $escaper->escapeHtml(__('To change them, unlock on the server:')) ?> <code>bin/magento guard25:unlock --minutes=30</code></p>
+            <?php endif; ?>
+        </div>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Known vulnerabilities')) ?></h2>
+            <?php if (!$vm->has('vulnerability_alerts')): ?>
+                <?= /* @noEscape */ $notInPlan() ?>
+            <?php elseif ($vulnerabilities === null || !$vulnerabilities['checked']): ?>
+                <p><span class="guard25-badge"><?= $escaper->escapeHtml(__('Waiting for the first check')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('guard25 cloud checks your Magento and Composer package versions once a day.')) ?></p>
+            <?php elseif ($vulnerabilities['items'] === []): ?>
+                <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('None known')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('guard25 cloud checks your Magento and Composer package versions once a day.')) ?></p>
+            <?php else: ?>
+                <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('%1 known vulnerabilities', count($vulnerabilities['items']))) ?></span></p>
+                <ul class="guard25-list">
+                    <?php foreach (array_slice($vulnerabilities['items'], 0, 5) as $item): ?>
+                        <li>
+                            <span><?= $escaper->escapeHtml($item['package'] . ' ' . $item['version']) ?><br><small><?= $escaper->escapeHtml($item['fixed_in'] !== '' ? __('Fixed in %1', $item['fixed_in']) : __('No fix yet')) ?></small></span>
+                            <span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($item['severity'] === 'unknown' ? 'high' : $item['severity']) ?>"><?= $escaper->escapeHtml($severities[$item['severity']] ?? __('High')) ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+                <p><a href="<?= $escaper->escapeUrl($vm->url('guard25/scan/index')) ?>"><?= $escaper->escapeHtml(__('See all in the scan')) ?></a></p>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="guard25-columns">
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Login protection')) ?></h2>
+            <?php $login = $vm->loginProtection(); ?>
+            <?php if ($login['status'] === 'on'): ?>
+                <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('On')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__(
+                    'An IP address is blocked for %1 after %2 failed logins within %3. It cannot open %4.',
+                    mb_strtolower($login['duration']),
+                    $login['attempts'],
+                    $login['window'],
+                    $login['scope'] === 'site' ? __('the shop') : __('the login pages')
+                )) ?></p>
+            <?php elseif ($login['status'] === 'emergency'): ?>
+                <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('Switched off in app/etc/env.php (guard25 → disable_ip_blocking).')) ?></p>
+            <?php else: ?>
+                <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('Failed logins are logged, but no IP address is blocked.')) ?></p>
+            <?php endif; ?>
+            <p>
+                <a href="<?= $escaper->escapeUrl($vm->url('guard25/blockedips/index')) ?>"><?= $escaper->escapeHtml(__('Blocked IPs')) ?></a>
+                ·
+                <a href="<?= $escaper->escapeUrl($vm->url('guard25/settings/index')) ?>"><?= $escaper->escapeHtml(__('Settings')) ?></a>
+            </p>
+        </div>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Leaked passwords')) ?></h2>
+            <?php if (!$vm->has('leaked_passwords')): ?>
+                <?= /* @noEscape */ $notInPlan() ?>
+            <?php else: ?>
+                <?php $leaked = $vm->leakedPasswords(); ?>
+                <?php if (!$leaked['enabled']): ?>
+                    <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
+                    <p><?= $escaper->escapeHtml(__('Passwords found in data breaches are accepted.')) ?></p>
+                <?php else: ?>
+                    <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('On')) ?></span></p>
+                    <p><?= $escaper->escapeHtml($leaked['customers']
+                        ? __('Passwords found in data breaches are refused for administrators and customers.')
+                        : __('Passwords found in data breaches are refused for administrators.')) ?></p>
+                    <?php if ($leaked['admins'] !== []): ?>
+                        <p><?= $escaper->escapeHtml(__('Locked until the password is changed:')) ?></p>
+                        <ul class="guard25-list">
+                            <?php foreach ($leaked['admins'] as $admin): ?>
+                                <li><span><?= $escaper->escapeHtml($admin['name']) ?></span><span class="guard25-badge guard25-badge-critical"><?= $escaper->escapeHtml(__('Leaked')) ?></span></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                    <?php if ($leaked['customer_count'] > 0): ?>
+                        <p><?= $escaper->escapeHtml(__('%1 customer(s) use a leaked password and are warned at login.', $leaked['customer_count'])) ?></p>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <p><a href="<?= $escaper->escapeUrl($vm->url('guard25/settings/index')) ?>"><?= $escaper->escapeHtml(__('Change settings')) ?></a></p>
+            <?php endif; ?>
+        </div>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Two-factor login')) ?></h2>
+            <?php if ($vm->twoFactorEnabled()): ?>
+                <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('Required')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('Every administrator logs in with a code from an authenticator app.')) ?></p>
+                <?php $missing2fa = $vm->twoFactorMissing(); ?>
+                <?php if ($missing2fa !== []): ?>
+                    <p><?= $escaper->escapeHtml(__('Not set up yet:')) ?></p>
+                    <ul class="guard25-list">
+                        <?php foreach ($missing2fa as $name): ?>
+                            <li><?= $escaper->escapeHtml($name) ?> <span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Not set up')) ?></span></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            <?php else: ?>
+                <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__("Magento's two-factor login module is switched off. Switch it on from the server:")) ?></p>
+                <p><code>bin/magento module:enable Magento_TwoFactorAuth &amp;&amp; bin/magento setup:upgrade</code></p>
+            <?php endif; ?>
+            <p><a href="<?= $escaper->escapeUrl($vm->url('guard25/twofactor/index')) ?>"><?= $escaper->escapeHtml(__('Your own two-factor login')) ?></a></p>
+        </div>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Your IP address')) ?></h2>
+            <p><code><?= $escaper->escapeHtml($myIp !== '' ? $myIp : __('unknown')) ?></code></p>
+            <?php if ($login['allowlisted']): ?>
+                <p><span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('On the allowlist')) ?></span></p>
+                <p><?= $escaper->escapeHtml(__('This address is never blocked.')) ?></p>
+            <?php else: ?>
+                <p><?= $escaper->escapeHtml(__('Add it to the allowlist in Settings if it is a fixed office address, so you cannot lock yourself out.')) ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php $recent = $vm->recent(); ?>
+    <div class="guard25-card">
+        <h2><?= $escaper->escapeHtml(__('Recent activity')) ?></h2>
+        <?php if ($recent === []): ?>
+            <p><?= $escaper->escapeHtml(__('Nothing has been logged yet.')) ?></p>
+        <?php else: ?>
+            <div class="guard25-table-wrap">
+            <table class="guard25-table">
+                <thead>
+                    <tr>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Time')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Severity')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Event')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Details')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('IP address')) ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($recent as $event): ?>
+                        <?php $severity = (string) $event['severity']; ?>
+                        <tr>
+                            <td class="guard25-nowrap"><?= $escaper->escapeHtml($activity->time((string) $event['created_at'])) ?></td>
+                            <td><span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr(isset($severities[$severity]) ? $severity : 'high') ?>"><?= $escaper->escapeHtml($severities[$severity] ?? __('Severity unknown')) ?></span></td>
+                            <td><?= $escaper->escapeHtml($activity->typeLabel((string) $event['event_type'])) ?></td>
+                            <td class="guard25-message"><?= $escaper->escapeHtml((string) $event['message']) ?></td>
+                            <td><?= (string) $event['ip'] === '' ? '&mdash;' : '<code>' . $escaper->escapeHtml((string) $event['ip']) . '</code>' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            </div>
+            <p><a href="<?= $escaper->escapeUrl($vm->activityUrl()) ?>"><?= $escaper->escapeHtml(__('View the full activity log')) ?></a></p>
+        <?php endif; ?>
+    </div>
+</div>

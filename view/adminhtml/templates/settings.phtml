@@ -1,0 +1,193 @@
+<?php
+/**
+ * guard25 → Settings
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\Settings $vm */
+$vm = $block->getData('view_model');
+$select = static function (string $name, array $choices, int|string $current) use ($escaper): string {
+    $html = '<select class="admin__control-select" id="g25-' . $escaper->escapeHtmlAttr($name) . '" name="' . $escaper->escapeHtmlAttr($name) . '">';
+    foreach ($choices as $value => $label) {
+        $html .= '<option value="' . $escaper->escapeHtmlAttr((string) $value) . '"'
+            . ((string) $value === (string) $current ? ' selected' : '') . '>' . $escaper->escapeHtml($label) . '</option>';
+    }
+
+    return $html . '</select>';
+};
+?>
+<div class="guard25">
+    <?php if ($vm->emergencyOff()): ?>
+        <div class="message message-warning"><div><?= $escaper->escapeHtml(__('IP blocking is switched off in app/etc/env.php (guard25 → disable_ip_blocking). Remove that line to turn it back on.')) ?></div></div>
+    <?php endif; ?>
+    <?php $locked = $vm->locked(); ?>
+    <?php if ($locked): ?>
+        <div class="guard25-locked" role="status"><strong>&#128274;</strong> <?= $escaper->escapeHtml($vm->lockMessage()) ?></div>
+    <?php elseif ($vm->unlockedUntil() !== ''): ?>
+        <div class="message message-warning"><div><strong><?= $escaper->escapeHtml(__('UNLOCKED.')) ?></strong> <?= $escaper->escapeHtml(__('guard25\'s configuration can be changed from the browser until %1. It locks again by itself; lock it now with bin/magento guard25:lock.', $vm->unlockedUntil())) ?></div></div>
+    <?php endif; ?>
+    <form method="post" action="<?= $escaper->escapeUrl($vm->saveUrl()) ?>" class="guard25-settings">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>">
+        <fieldset class="guard25-fieldset"<?= $locked ? ' disabled' : '' ?>>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Login protection')) ?></h2>
+            <p class="guard25-note"><?= $escaper->escapeHtml(__('Failed logins are counted on the admin login, the customer login (storefront, REST and GraphQL customer tokens) and the admin REST token. Free: works without a license.')) ?></p>
+            <div class="guard25-field">
+                <span class="guard25-label"><?= $escaper->escapeHtml(__('Block attacking IPs')) ?></span>
+                <div>
+                    <label><input type="checkbox" name="enabled" value="1"<?= $vm->enabled() ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Block an IP address after too many failed logins.')) ?></label>
+                </div>
+            </div>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-max_attempts"><?= $escaper->escapeHtml(__('Failed logins before blocking')) ?></label>
+                <div>
+                    <input class="admin__control-text guard25-short" type="number" id="g25-max_attempts" name="max_attempts" min="1" max="50" required value="<?= (int) $vm->maxAttempts() ?>">
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Between 1 and 50. Default: 3.')) ?></p>
+                </div>
+            </div>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-window"><?= $escaper->escapeHtml(__('Count failed logins over')) ?></label>
+                <div>
+                    <?= /* @noEscape */ $select('window', $vm->choices('window'), $vm->window()) ?>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('The counter starts again when this time has passed since the first failed login.')) ?></p>
+                </div>
+            </div>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-duration"><?= $escaper->escapeHtml(__('Block for')) ?></label>
+                <div><?= /* @noEscape */ $select('duration', $vm->choices('duration'), $vm->duration()) ?></div>
+            </div>
+            <div class="guard25-field">
+                <span class="guard25-label" id="g25-scope-label"><?= $escaper->escapeHtml(__('A blocked IP cannot open')) ?></span>
+                <div role="radiogroup" aria-labelledby="g25-scope-label">
+                    <?php foreach ($vm->choices('scope') as $value => $label): ?>
+                        <label class="guard25-radio"><input type="radio" name="scope" value="<?= $escaper->escapeHtmlAttr($value) ?>"<?= $vm->scope() === $value ? ' checked' : '' ?>> <?= $escaper->escapeHtml($label) ?></label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('IP addresses')) ?></h2>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-allowlist"><?= $escaper->escapeHtml(__('Allowlist')) ?></label>
+                <div>
+                    <textarea class="admin__control-textarea" id="g25-allowlist" name="allowlist" rows="5" spellcheck="false"><?= $escaper->escapeHtml($vm->value('ip/allowlist')) ?></textarea>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('One IP address or range (CIDR, for example 203.0.113.0/24) per line. These are never blocked.')) ?></p>
+                </div>
+            </div>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-source"><?= $escaper->escapeHtml(__('Read visitor IP from')) ?></label>
+                <div>
+                    <?= /* @noEscape */ $select('source', $vm->choices('source'), $vm->source()) ?>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Only change this if the shop is behind a proxy, load balancer, Varnish or CDN. A wrong choice lets attackers fake their IP address.')) ?></p>
+                    <?php if ($vm->myIp() !== ''): ?>
+                        <p class="guard25-note"><?= $escaper->escapeHtml(__('With the saved setting, your IP address is %1.', $vm->myIp())) ?></p>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-trusted_proxies"><?= $escaper->escapeHtml(__('Trusted proxies')) ?></label>
+                <div>
+                    <textarea class="admin__control-textarea" id="g25-trusted_proxies" name="trusted_proxies" rows="3" spellcheck="false"><?= $escaper->escapeHtml($vm->value('ip/trusted_proxies')) ?></textarea>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('One IP address or range per line. When set, the header chosen above is only believed from these addresses, and X-Forwarded-For skips them.')) ?></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Security scan')) ?></h2>
+            <div class="guard25-field">
+                <span class="guard25-label"><?= $escaper->escapeHtml(__('Automatic scans')) ?></span>
+                <div>
+                    <label class="guard25-option"><input type="checkbox" name="scan_auto" value="1"<?= $vm->value('scan/auto') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Run a full scan every day and a quick scan every hour (needs Magento cron).')) ?></label>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Runs with a guard25 plan that includes the security scan. Scans read the files of the shop; on very large shops the daily full scan runs in steps of a minute.')) ?></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Leaked passwords')) ?></h2>
+            <div class="guard25-field">
+                <span class="guard25-label"><?= $escaper->escapeHtml(__('Leaked password protection')) ?></span>
+                <div>
+                    <label class="guard25-option"><input type="checkbox" name="leaked" value="1"<?= $vm->value('passwords/leaked') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Refuse new passwords found in data breaches, and lock the admin for administrators whose password is leaked until they change it.')) ?></label>
+                    <label class="guard25-option"><input type="checkbox" name="leaked_customers" value="1"<?= $vm->value('passwords/customers') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Check customer passwords too: refuse leaked ones at registration and password change, and warn customers at login.')) ?></label>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Runs with a guard25 plan that includes leaked-password protection. Only the first 5 characters of a SHA-1 hash of the password leave the shop (k-anonymity); when guard25 cloud cannot be reached, passwords are allowed.')) ?></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Activity log')) ?></h2>
+            <div class="guard25-field">
+                <label class="guard25-label" for="g25-retention_days"><?= $escaper->escapeHtml(__('Keep log entries for')) ?></label>
+                <div>
+                    <input class="admin__control-text guard25-short" type="number" id="g25-retention_days" name="retention_days" min="7" max="365" required value="<?= (int) $vm->retentionDays() ?>">
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Days, between 7 and 365. Older entries are deleted automatically.')) ?></p>
+                </div>
+            </div>
+            <div class="guard25-field">
+                <span class="guard25-label"><?= $escaper->escapeHtml(__('Off-site copy')) ?></span>
+                <div>
+                    <?php if (!$vm->offsiteAllowed()): ?>
+                        <p class="guard25-note"><?= $escaper->escapeHtml(__('Runs with every guard25 plan: a copy of the log is kept by guard25 cloud for a year, where an attacker on this shop cannot delete it. With off-site alerts in the plan, critical events are also emailed from there.')) ?></p>
+                    <?php else: ?>
+                        <?php $offsite = $vm->offsite(); ?>
+                        <label class="guard25-option"><input type="checkbox" name="offsite_log" value="1"<?= $vm->value('log/offsite') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Copy new events to guard25 cloud, where an attacker on this shop cannot delete them.')) ?></label>
+                        <p class="guard25-note"><?= $escaper->escapeHtml(__('Sent every minute by cron. Last copy: %1. Waiting: %2.', $offsite['uploaded'] !== '' ? $offsite['uploaded'] : __('not yet'), $offsite['pending'])) ?>
+                            <?= $escaper->escapeHtml(__('Switching it off is itself sent as the last event; with off-site alerts in the plan, guard25 cloud emails an alert about it.')) ?></p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Email alerts')) ?></h2>
+            <div class="guard25-field">
+                <span class="guard25-label"><?= $escaper->escapeHtml(__('Account notes (free)')) ?></span>
+                <div>
+                    <label class="guard25-option"><input type="checkbox" name="alerts_users" value="1"<?= $vm->value('alerts/users') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Tell an administrator when their own account logs in from a new IP address, its password changes, a recovery code is used or its two-factor login is removed.')) ?></label>
+                    <p class="guard25-note"><?= $escaper->escapeHtml(__('Sent by the shop\'s own mail.')) ?></p>
+                </div>
+            </div>
+            <?php if (!$vm->has('email_alerts')): ?>
+                <p class="guard25-note"><?= $escaper->escapeHtml(__('Runs with a guard25 plan that includes email alerts: an email when something serious happens, and a weekly summary.')) ?></p>
+            <?php else: ?>
+                <?php $outbox = $vm->outbox(); ?>
+                <div class="guard25-field">
+                    <span class="guard25-label"><?= $escaper->escapeHtml(__('Email alerts')) ?></span>
+                    <div>
+                        <label class="guard25-option"><input type="checkbox" name="alerts" value="1"<?= $vm->value('alerts/enabled') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Email the recipients below when something serious happens.')) ?></label>
+                        <label class="guard25-option"><input type="checkbox" name="digest" value="1"<?= $vm->value('alerts/digest') === '1' ? ' checked' : '' ?>> <?= $escaper->escapeHtml(__('Send a weekly summary on Monday morning.')) ?></label>
+                    </div>
+                </div>
+                <div class="guard25-field">
+                    <label class="guard25-label" for="g25-alert_recipients"><?= $escaper->escapeHtml(__('Alert recipients')) ?></label>
+                    <div>
+                        <textarea class="admin__control-textarea" id="g25-alert_recipients" name="alert_recipients" rows="3" placeholder="<?= $escaper->escapeHtmlAttr(implode(', ', $vm->alertRecipients())) ?>"><?= $escaper->escapeHtml($vm->value('alerts/recipients')) ?></textarea>
+                        <p class="guard25-note"><?= $escaper->escapeHtml(__('Up to 10 addresses, separated by commas or lines. Empty: the shop\'s general contact (Stores → Configuration → General → Store Email Addresses). guard25 cloud sends its own emails (uptime, off-site alerts, reports) to the same addresses.')) ?></p>
+                    </div>
+                </div>
+                <div class="guard25-field">
+                    <label class="guard25-label" for="g25-min_severity"><?= $escaper->escapeHtml(__('Email events of')) ?></label>
+                    <div><?= /* @noEscape */ $select('min_severity', $vm->choices('min_severity'), $vm->value('alerts/min_severity')) ?></div>
+                </div>
+                <div class="guard25-field">
+                    <label class="guard25-label" for="g25-cooldown"><?= $escaper->escapeHtml(__('At most one email per kind of event every')) ?></label>
+                    <div>
+                        <?= /* @noEscape */ $select('cooldown', $vm->choices('cooldown'), $vm->value('alerts/cooldown')) ?>
+                        <p class="guard25-note"><?= $escaper->escapeHtml(__('guard25 cloud holds back repeats and says in the next email how many it held back.')) ?></p>
+                    </div>
+                </div>
+                <p class="guard25-note"><?= $escaper->escapeHtml(__('Alerts are handed to guard25 cloud by cron within a minute, and guard25 cloud sends them. Handed on or sent in the last 7 days: %1. Waiting: %2. Not handed on after 5 attempts: %3. Send a test with bin/magento guard25:alerts test.', $outbox['sent_week'], $outbox['waiting'], $outbox['failed'])) ?></p>
+            <?php endif; ?>
+        </div>
+
+        <?php if (!$locked): ?>
+            <p class="guard25-actions"><button class="action-primary" type="submit"><?= $escaper->escapeHtml(__('Save settings')) ?></button></p>
+        <?php endif; ?>
+        </fieldset>
+    </form>
+</div>

@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="config_data_save_before">
+        <observer name="guard25_config_lock" instance="Solution25\Guard25\Observer\ConfigLockGuard"/>
+        <observer name="guard25_config_save_before" instance="Solution25\Guard25\Observer\ConfigSaveBefore"/>
+    </event>
+    <event name="config_data_delete_before">
+        <observer name="guard25_config_lock" instance="Solution25\Guard25\Observer\ConfigLockGuard"/>
+    </event>
+    <event name="config_data_save_after">
+        <observer name="guard25_config_save_after" instance="Solution25\Guard25\Observer\ConfigSaveAfter"/>
+    </event>
+    <event name="config_data_delete_after">
+        <observer name="guard25_config_delete_after" instance="Solution25\Guard25\Observer\ConfigDeleteAfter"/>
+    </event>
+    <event name="admin_user_save_before">
+        <observer name="guard25_admin_user_save_before" instance="Solution25\Guard25\Observer\AdminUserSaveBefore"/>
+    </event>
+    <event name="admin_user_save_after">
+        <observer name="guard25_admin_user_save_after" instance="Solution25\Guard25\Observer\AdminUserSaveAfter"/>
+    </event>
+    <event name="admin_user_delete_after">
+        <observer name="guard25_admin_user_delete_after" instance="Solution25\Guard25\Observer\AdminUserDeleteAfter"/>
+    </event>
+    <event name="authorization_roles_save_after">
+        <observer name="guard25_role_save_after" instance="Solution25\Guard25\Observer\RoleSaveAfter"/>
+    </event>
+    <event name="authorization_roles_delete_after">
+        <observer name="guard25_role_delete_after" instance="Solution25\Guard25\Observer\RoleDeleteAfter"/>
+    </event>
+    <event name="admin_user_authenticate_after">
+        <observer name="guard25_admin_password_check" instance="Solution25\Guard25\Observer\AdminPasswordCheck"/>
+    </event>
+    <event name="guard25_ip_blocks_changed">
+        <observer name="guard25_firewall_refresh" instance="Solution25\Guard25\Observer\FirewallRefresh"/>
+    </event>
+    <event name="guard25_event_logged">
+        <observer name="guard25_event_logged" instance="Solution25\Guard25\Observer\EventLogged"/>
+    </event>
+</config>

@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="Solution25_Guard25::guard25" title="guard25" translate="title" module="Solution25_Guard25" sortOrder="85" resource="Solution25_Guard25::guard25"/>
+        <add id="Solution25_Guard25::guard25_dashboard" title="Dashboard" translate="title" module="Solution25_Guard25" sortOrder="10" parent="Solution25_Guard25::guard25" action="guard25/dashboard/index" resource="Solution25_Guard25::dashboard"/>
+        <add id="Solution25_Guard25::guard25_scan" title="Scan" translate="title" module="Solution25_Guard25" sortOrder="20" parent="Solution25_Guard25::guard25" action="guard25/scan/index" resource="Solution25_Guard25::scan"/>
+        <add id="Solution25_Guard25::guard25_firewall" title="Firewall" translate="title" module="Solution25_Guard25" sortOrder="30" parent="Solution25_Guard25::guard25" action="guard25/firewall/index" resource="Solution25_Guard25::firewall"/>
+        <add id="Solution25_Guard25::guard25_blocked_ips" title="Blocked IPs" translate="title" module="Solution25_Guard25" sortOrder="40" parent="Solution25_Guard25::guard25" action="guard25/blockedips/index" resource="Solution25_Guard25::blocked_ips"/>
+        <add id="Solution25_Guard25::guard25_settings" title="Settings" translate="title" module="Solution25_Guard25" sortOrder="50" parent="Solution25_Guard25::guard25" action="guard25/settings/index" resource="Solution25_Guard25::settings"/>
+        <add id="Solution25_Guard25::guard25_activity" title="Activity Log" translate="title" module="Solution25_Guard25" sortOrder="60" parent="Solution25_Guard25::guard25" action="guard25/activity/index" resource="Solution25_Guard25::activity"/>
+        <add id="Solution25_Guard25::guard25_license" title="License" translate="title" module="Solution25_Guard25" sortOrder="70" parent="Solution25_Guard25::guard25" action="guard25/license/index" resource="Solution25_Guard25::license"/>
+        <add id="Solution25_Guard25::guard25_two_factor" title="Two-factor login" translate="title" module="Solution25_Guard25" sortOrder="80" parent="Solution25_Guard25::guard25" action="guard25/twofactor/index" resource="Solution25_Guard25::two_factor"/>
+    </menu>
+</config>

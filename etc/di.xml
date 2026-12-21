@@ -1,0 +1,178 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Magento\Framework\Console\CommandListInterface">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="guard25_license" xsi:type="object">Solution25\Guard25\Console\Command\LicenseCommand</item>
+                <item name="guard25_ip" xsi:type="object">Solution25\Guard25\Console\Command\IpCommand</item>
+                <item name="guard25_2fa" xsi:type="object">Solution25\Guard25\Console\Command\TwoFactorCommand</item>
+                <item name="guard25_firewall" xsi:type="object">Solution25\Guard25\Console\Command\FirewallCommand</item>
+                <item name="guard25_passwords" xsi:type="object">Solution25\Guard25\Console\Command\PasswordsCommand</item>
+                <item name="guard25_scan" xsi:type="object">Solution25\Guard25\Console\Command\ScanCommand</item>
+                <item name="guard25_lock" xsi:type="object">Solution25\Guard25\Console\Command\LockCommand</item>
+                <item name="guard25_unlock" xsi:type="object">Guard25UnlockCommand</item>
+                <item name="guard25_alerts" xsi:type="object">Solution25\Guard25\Console\Command\AlertsCommand</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\LicenseCommand">
+        <arguments>
+            <argument name="cloud" xsi:type="object">Solution25\Guard25\Cloud\Cloud\Proxy</argument>
+            <argument name="services" xsi:type="object">Solution25\Guard25\Cloud\Services\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\IpCommand">
+        <arguments>
+            <argument name="blocker" xsi:type="object">Solution25\Guard25\IpBlocking\Blocker\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Authorization\Model\ResourceModel\Rules">
+        <plugin name="guard25_role_permissions" type="Solution25\Guard25\Plugin\RulesPlugin"/>
+    </type>
+    <type name="Magento\Integration\Model\ResourceModel\Integration">
+        <plugin name="guard25_integrations" type="Solution25\Guard25\Plugin\IntegrationPlugin"/>
+    </type>
+    <type name="Magento\Integration\Api\AdminTokenServiceInterface">
+        <plugin name="guard25_admin_token" type="Solution25\Guard25\Plugin\AdminTokenPlugin"/>
+    </type>
+    <type name="Magento\Framework\App\FrontControllerInterface">
+        <plugin name="guard25_blocked_request" type="Solution25\Guard25\Plugin\BlockedRequestPlugin" sortOrder="-1000"/>
+    </type>
+    <type name="Solution25\Guard25\Plugin\BlockedRequestPlugin">
+        <arguments>
+            <argument name="adminSession" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+            <argument name="firewall" xsi:type="object">Solution25\Guard25\Firewall\InAppFirewall\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\FirewallCommand">
+        <arguments>
+            <argument name="firewall" xsi:type="object">Solution25\Guard25\Firewall\EarlyFirewall\Proxy</argument>
+            <argument name="rules" xsi:type="object">Solution25\Guard25\Cloud\Rules\Proxy</argument>
+            <argument name="reputation" xsi:type="object">Solution25\Guard25\Firewall\IpReputation\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Audit\AdminLogin">
+        <arguments>
+            <argument name="reputation" xsi:type="object">Solution25\Guard25\Firewall\IpReputation\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Observer\FirewallRefresh">
+        <arguments>
+            <argument name="firewall" xsi:type="object">Solution25\Guard25\Firewall\EarlyFirewall\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Customer\Api\AccountManagementInterface">
+        <plugin name="guard25_customer_login" type="Solution25\Guard25\Plugin\CustomerLoginPlugin"/>
+        <plugin name="guard25_customer_password" type="Solution25\Guard25\Plugin\CustomerPasswordPlugin"/>
+    </type>
+    <type name="Magento\Integration\Api\CustomerTokenServiceInterface">
+        <plugin name="guard25_customer_token" type="Solution25\Guard25\Plugin\CustomerTokenPlugin"/>
+    </type>
+    <type name="Solution25\Guard25\EventLog\EventLog">
+        <arguments>
+            <argument name="authSession" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\TwoFactor\Status">
+        <arguments>
+            <argument name="tfa" xsi:type="object">Magento\TwoFactorAuth\Api\TfaInterface\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\TwoFactorCommand">
+        <arguments>
+            <argument name="status" xsi:type="object">Solution25\Guard25\TwoFactor\Status\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\TwoFactorAuth\Model\Provider\Engine\Google">
+        <plugin name="guard25_two_factor_verify" type="Solution25\Guard25\Plugin\TwoFactorVerifyPlugin"/>
+    </type>
+    <type name="Magento\User\Model\User">
+        <plugin name="guard25_admin_password" type="Solution25\Guard25\Plugin\AdminPasswordPlugin"/>
+    </type>
+    <type name="Magento\User\Model\ResourceModel\User">
+        <plugin name="guard25_admin_password_check" type="Solution25\Guard25\Plugin\AdminPasswordCheckPlugin"/>
+    </type>
+    <type name="Solution25\Guard25\Plugin\AdminPasswordPlugin">
+        <arguments>
+            <argument name="leaked" xsi:type="object">Solution25\Guard25\Passwords\LeakedPasswords\Proxy</argument>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Plugin\CustomerPasswordPlugin">
+        <arguments>
+            <argument name="leaked" xsi:type="object">Solution25\Guard25\Passwords\LeakedPasswords\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Plugin\CustomerLoginPlugin">
+        <arguments>
+            <argument name="passwordCheck" xsi:type="object">Solution25\Guard25\Passwords\CustomerLoginCheck\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Observer\AdminPasswordCheck">
+        <arguments>
+            <argument name="session" xsi:type="object">Magento\Backend\Model\Auth\Session\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\PasswordsCommand">
+        <arguments>
+            <argument name="leaked" xsi:type="object">Solution25\Guard25\Passwords\LeakedPasswords\Proxy</argument>
+            <argument name="audit" xsi:type="object">Solution25\Guard25\Passwords\WeakPasswordAudit\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Plugin\AdminPasswordCheckPlugin">
+        <arguments>
+            <argument name="leaked" xsi:type="object">Solution25\Guard25\Passwords\LeakedPasswords\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\ScanCommand">
+        <arguments>
+            <argument name="scanner" xsi:type="object">Solution25\Guard25\Scan\Scanner\Proxy</argument>
+            <argument name="findings" xsi:type="object">Solution25\Guard25\Scan\Findings\Proxy</argument>
+            <argument name="vulnerabilities" xsi:type="object">Solution25\Guard25\Scan\Vulnerabilities\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Console\Command\LockCommand">
+        <arguments>
+            <argument name="lock" xsi:type="object">Solution25\Guard25\ConfigLock\ConfigLock\Proxy</argument>
+        </arguments>
+    </type>
+    <virtualType name="Guard25UnlockCommand" type="Solution25\Guard25\Console\Command\LockCommand">
+        <arguments>
+            <argument name="mode" xsi:type="string">unlock</argument>
+        </arguments>
+    </virtualType>
+    <type name="Solution25\Guard25\Console\Command\AlertsCommand">
+        <arguments>
+            <argument name="alerts" xsi:type="object">Solution25\Guard25\Notifications\Alerts\Proxy</argument>
+            <argument name="offsiteLog" xsi:type="object">Solution25\Guard25\Cloud\OffsiteLog\Proxy</argument>
+            <argument name="reports" xsi:type="object">Solution25\Guard25\Cloud\SecurityReports\Proxy</argument>
+            <argument name="services" xsi:type="object">Solution25\Guard25\Cloud\Services\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Config\Model\Config">
+        <plugin name="guard25_config_lock" type="Solution25\Guard25\Plugin\ConfigSavePlugin"/>
+    </type>
+    <type name="Solution25\Guard25\Observer\EventLogged">
+        <arguments>
+            <argument name="offsiteLog" xsi:type="object">Solution25\Guard25\Cloud\OffsiteLog\Proxy</argument>
+            <argument name="alerts" xsi:type="object">Solution25\Guard25\Notifications\Alerts\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Notifications\Alerts">
+        <arguments>
+            <argument name="scanner" xsi:type="object">Solution25\Guard25\Scan\Scanner\Proxy</argument>
+            <argument name="transportBuilder" xsi:type="object">Magento\Framework\Mail\Template\TransportBuilder\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\Cron\LogRetention">
+        <arguments>
+            <argument name="alerts" xsi:type="object">Solution25\Guard25\Notifications\Alerts\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Solution25\Guard25\ViewModel\Settings">
+        <arguments>
+            <argument name="alerts" xsi:type="object">Solution25\Guard25\Notifications\Alerts\Proxy</argument>
+            <argument name="offsiteLog" xsi:type="object">Solution25\Guard25\Cloud\OffsiteLog\Proxy</argument>
+        </arguments>
+    </type>
+</config>

@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="content">
+            <block class="Magento\Backend\Block\Template" name="guard25.dashboard" template="Solution25_Guard25::dashboard.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Solution25\Guard25\ViewModel\Dashboard</argument>
+                    <argument name="activity" xsi:type="object">Solution25\Guard25\ViewModel\Activity</argument>
+                    <argument name="plan" xsi:type="object">Solution25\Guard25\ViewModel\Plan</argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

@@ -1,0 +1,149 @@
+{
+    "guard25_state": {
+        "column": {
+            "state_key": true,
+            "state_value": true,
+            "updated_at": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "guard25_event": {
+        "column": {
+            "event_id": true,
+            "event_type": true,
+            "severity": true,
+            "message": true,
+            "user_id": true,
+            "username": true,
+            "ip": true,
+            "context": true,
+            "created_at": true
+        },
+        "index": {
+            "GUARD25_EVENT_EVENT_TYPE_CREATED_AT": true,
+            "GUARD25_EVENT_CREATED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "guard25_ip": {
+        "column": {
+            "entry_id": true,
+            "ip": true,
+            "attempts": true,
+            "first_attempt_at": true,
+            "last_attempt_at": true,
+            "last_username": true,
+            "channel": true,
+            "blocked_at": true,
+            "blocked_until": true,
+            "is_permanent": true,
+            "block_type": true,
+            "reason": true,
+            "hits": true,
+            "created_at": true
+        },
+        "index": {
+            "GUARD25_IP_BLOCKED_UNTIL": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "GUARD25_IP_IP": true
+        }
+    },
+    "guard25_recovery_code": {
+        "column": {
+            "code_id": true,
+            "user_id": true,
+            "code_hash": true,
+            "created_at": true
+        },
+        "index": {
+            "GUARD25_RECOVERY_CODE_USER_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "GUARD25_RECOVERY_CODE_USER_ID_ADMIN_USER_USER_ID": true
+        }
+    },
+    "guard25_password_check": {
+        "column": {
+            "check_id": true,
+            "user_type": true,
+            "user_id": true,
+            "fingerprint": true,
+            "checked_at": true,
+            "times_found": true,
+            "flagged_at": true
+        },
+        "index": {
+            "GUARD25_PASSWORD_CHECK_FLAGGED_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "GUARD25_PASSWORD_CHECK_USER_TYPE_USER_ID": true
+        }
+    },
+    "guard25_finding": {
+        "column": {
+            "finding_id": true,
+            "fkey": true,
+            "check_id": true,
+            "severity": true,
+            "title": true,
+            "detail": true,
+            "item": true,
+            "item_type": true,
+            "status": true,
+            "scan_id": true,
+            "first_seen": true,
+            "last_seen": true,
+            "resolved_at": true
+        },
+        "index": {
+            "GUARD25_FINDING_STATUS_SEVERITY": true
+        },
+        "constraint": {
+            "PRIMARY": true,
+            "GUARD25_FINDING_FKEY": true
+        }
+    },
+    "guard25_scan_file": {
+        "column": {
+            "path_hash": true,
+            "path": true,
+            "sha256": true,
+            "size": true,
+            "mtime": true,
+            "scan_id": true
+        },
+        "index": {
+            "GUARD25_SCAN_FILE_SCAN_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    },
+    "guard25_notification": {
+        "column": {
+            "notification_id": true,
+            "recipients": true,
+            "subject": true,
+            "body": true,
+            "kind": true,
+            "attempts": true,
+            "error": true,
+            "created_at": true,
+            "sent_at": true
+        },
+        "index": {
+            "GUARD25_NOTIFICATION_SENT_AT": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    }
+}

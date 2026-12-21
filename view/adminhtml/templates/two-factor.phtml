@@ -1,0 +1,127 @@
+<?php
+/**
+ * guard25 → Two-factor login
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\TwoFactor $vm */
+$vm = $block->getData('view_model');
+$formKey = $block->getFormKey();
+$statusBadge = static function (array $user) use ($escaper): string {
+    [$class, $label] = match ($user['status']) {
+        'on' => ['ok', __('On')],
+        'not_set_up' => ['high', __('Not set up')],
+        default => ['low', __('Off')],
+    };
+    $html = '<span class="guard25-badge guard25-badge-' . $class . '">' . $escaper->escapeHtml($label) . '</span>';
+    if ($user['locked'] || $user['paused']) {
+        $html .= ' <span class="guard25-badge guard25-badge-critical">' . $escaper->escapeHtml(__('Locked')) . '</span>';
+    }
+    if (!$user['is_active']) {
+        $html .= ' <span class="guard25-badge guard25-badge-low">' . $escaper->escapeHtml(__('Account inactive')) . '</span>';
+    }
+
+    return $html;
+};
+?>
+<div class="guard25">
+    <?php if (!$vm->moduleEnabled()): ?>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Two-factor login is off')) ?></h2>
+            <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
+            <p><?= $escaper->escapeHtml(__("guard25 builds on Magento's own two-factor login, and that module is switched off. Anyone who learns an admin password can log in. Switch it on from the server:")) ?></p>
+            <p><code>bin/magento module:enable Magento_TwoFactorAuth &amp;&amp; bin/magento setup:upgrade</code></p>
+            <p class="guard25-note"><?= $escaper->escapeHtml(__('From then on every admin sets up an authenticator app at the next login. guard25 adds recovery codes, counts wrong codes towards IP blocking and logs every two-factor event.')) ?></p>
+        </div>
+    <?php else: ?>
+        <?php $me = $vm->me(); $codes = $vm->newCodes(); ?>
+        <?php if ($codes !== []): ?>
+            <div class="guard25-card guard25-codes" role="alert">
+                <h2><?= $escaper->escapeHtml(__('Your new recovery codes')) ?></h2>
+                <p><?= $escaper->escapeHtml(__('Save them somewhere safe, for example in your password manager. Each code works once, instead of a code from the app. They are shown only now; your old codes no longer work.')) ?></p>
+                <ol class="guard25-code-list">
+                    <?php foreach ($codes as $code): ?>
+                        <li><code><?= $escaper->escapeHtml($code) ?></code></li>
+                    <?php endforeach; ?>
+                </ol>
+            </div>
+        <?php endif; ?>
+
+        <div class="guard25-columns">
+            <div class="guard25-card">
+                <h2><?= $escaper->escapeHtml(__('Your two-factor login')) ?></h2>
+                <?php if ($me === null): ?>
+                    <p><?= $escaper->escapeHtml(__('Your account could not be found.')) ?></p>
+                <?php else: ?>
+                    <p><?= /* @noEscape */ $statusBadge($me) ?></p>
+                    <?php if ($me['status'] === 'on'): ?>
+                        <p><?= $escaper->escapeHtml(__('You log in with a code from: %1.', implode(', ', $vm->providers()))) ?></p>
+                        <p>
+                            <?= $escaper->escapeHtml($me['recovery'] > 0
+                                ? __('You have %1 unused recovery code(s).', $me['recovery'])
+                                : __('You have no recovery codes. Without them, a lost phone means another administrator has to remove your two-factor login.')) ?>
+                            <?php if ($me['recovery'] > 0 && $me['recovery'] <= $vm->lowCodes()): ?>
+                                <span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Running low')) ?></span>
+                            <?php endif; ?>
+                        </p>
+                        <form method="post" action="<?= $escaper->escapeUrl($vm->codesUrl()) ?>"
+                            <?php if ($me['recovery'] > 0): ?>onsubmit="return confirm('<?= $escaper->escapeJs(__('Create new codes? Your current codes stop working.')) ?>');"<?php endif; ?>>
+                            <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+                            <button class="action-secondary" type="submit"><?= $escaper->escapeHtml($me['recovery'] > 0 ? __('Create new recovery codes') : __('Create recovery codes')) ?></button>
+                        </form>
+                    <?php else: ?>
+                        <p><?= $escaper->escapeHtml(__('Log out and in again: Magento asks you to set up %1.', implode(', ', $me['missing'] ?: $vm->providers()))) ?></p>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+            <div class="guard25-card">
+                <h2><?= $escaper->escapeHtml(__('How it works')) ?></h2>
+                <p><?= $escaper->escapeHtml(__('Every admin account logs in with a password and a code from an authenticator app, also for admin REST tokens. Wrong codes count towards IP blocking; after %1 wrong codes the account refuses codes for 15 minutes.', \Solution25\Guard25\TwoFactor\WrongCodes::ACCOUNT_LIMIT)) ?></p>
+                <p><?= $escaper->escapeHtml(__('Lost your phone? Type a recovery code instead of the app code. On the server: bin/magento guard25:2fa reset <username>.')) ?></p>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Admin accounts')) ?></h2>
+            <div class="guard25-table-wrap">
+            <table class="guard25-table">
+                <thead>
+                    <tr>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Account')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Two-factor login')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Recovery codes')) ?></th>
+                        <th scope="col"><span class="guard25-sr"><?= $escaper->escapeHtml(__('Actions')) ?></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($vm->users() as $user): ?>
+                        <tr>
+                            <td>
+                                <?php if ($vm->canManageUsers()): ?>
+                                    <a href="<?= $escaper->escapeUrl($vm->userUrl($user['user_id'])) ?>"><?= $escaper->escapeHtml($user['username']) ?></a>
+                                <?php else: ?>
+                                    <?= $escaper->escapeHtml($user['username']) ?>
+                                <?php endif; ?>
+                                <?php if ($user['name'] !== ''): ?><br><span class="guard25-note"><?= $escaper->escapeHtml($user['name']) ?></span><?php endif; ?>
+                            </td>
+                            <td><?= /* @noEscape */ $statusBadge($user) ?></td>
+                            <td><?= $user['status'] === 'on' ? (int) $user['recovery'] : '—' ?></td>
+                            <td>
+                                <?php if ($vm->canManageUsers() && $user['status'] === 'on'): ?>
+                                    <form method="post" action="<?= $escaper->escapeUrl($vm->resetUrl()) ?>"
+                                          onsubmit="return confirm('<?= $escaper->escapeJs(__('Remove two-factor login of %1? The account sets it up again at its next login.', $user['username'])) ?>');">
+                                        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+                                        <input type="hidden" name="user_id" value="<?= (int) $user['user_id'] ?>">
+                                        <button class="action-secondary" type="submit"><?= $escaper->escapeHtml(__('Remove two-factor login')) ?></button>
+                                    </form>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            </div>
+        </div>
+    <?php endif; ?>
+</div>

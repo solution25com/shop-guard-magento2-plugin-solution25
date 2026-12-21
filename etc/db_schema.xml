@@ -1,0 +1,146 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="guard25_state" resource="default" engine="innodb" comment="guard25 internal state (license, cloud services)">
+        <column xsi:type="varchar" name="state_key" length="64" nullable="false" comment="State key"/>
+        <column xsi:type="mediumtext" name="state_value" nullable="false" comment="JSON value"/>
+        <column xsi:type="timestamp" name="updated_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="true" comment="Updated at"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="state_key"/>
+        </constraint>
+    </table>
+    <table name="guard25_event" resource="default" engine="innodb" comment="guard25 activity log">
+        <column xsi:type="bigint" name="event_id" unsigned="true" nullable="false" identity="true" comment="Event ID"/>
+        <column xsi:type="varchar" name="event_type" length="100" nullable="false" comment="Event type"/>
+        <column xsi:type="varchar" name="severity" length="16" nullable="false" default="low" comment="Severity"/>
+        <column xsi:type="varchar" name="message" length="1000" nullable="false" default="" comment="Message"/>
+        <column xsi:type="int" name="user_id" unsigned="true" nullable="true" comment="Admin user ID"/>
+        <column xsi:type="varchar" name="username" length="255" nullable="false" default="" comment="Actor"/>
+        <column xsi:type="varchar" name="ip" length="45" nullable="false" default="" comment="Client IP"/>
+        <column xsi:type="text" name="context" nullable="true" comment="JSON context (allowlisted keys)"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Created at (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="event_id"/>
+        </constraint>
+        <index referenceId="GUARD25_EVENT_TYPE_CREATED_AT" indexType="btree">
+            <column name="event_type"/>
+            <column name="created_at"/>
+        </index>
+        <index referenceId="GUARD25_EVENT_CREATED_AT" indexType="btree">
+            <column name="created_at"/>
+        </index>
+    </table>
+    <table name="guard25_ip" resource="default" engine="innodb" comment="guard25 failed logins and blocked IP addresses">
+        <column xsi:type="int" name="entry_id" unsigned="true" nullable="false" identity="true" comment="Entry ID"/>
+        <column xsi:type="varchar" name="ip" length="45" nullable="false" comment="IP address"/>
+        <column xsi:type="int" name="attempts" unsigned="true" nullable="false" default="0" comment="Failed logins in the current window"/>
+        <column xsi:type="datetime" name="first_attempt_at" nullable="true" comment="First failed login of the window (UTC)"/>
+        <column xsi:type="datetime" name="last_attempt_at" nullable="true" comment="Last failed login (UTC)"/>
+        <column xsi:type="varchar" name="last_username" length="255" nullable="false" default="" comment="Last username tried"/>
+        <column xsi:type="varchar" name="channel" length="16" nullable="false" default="" comment="admin, storefront, api or graphql"/>
+        <column xsi:type="datetime" name="blocked_at" nullable="true" comment="Blocked at (UTC)"/>
+        <column xsi:type="datetime" name="blocked_until" nullable="true" comment="Blocked until (UTC), 9999-12-31 when permanent"/>
+        <column xsi:type="smallint" name="is_permanent" unsigned="true" nullable="false" default="0" comment="Permanent block"/>
+        <column xsi:type="varchar" name="block_type" length="16" nullable="false" default="" comment="auto or manual"/>
+        <column xsi:type="varchar" name="reason" length="255" nullable="false" default="" comment="Reason"/>
+        <column xsi:type="int" name="hits" unsigned="true" nullable="false" default="0" comment="Requests refused while blocked"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created at (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="entry_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="GUARD25_IP_IP">
+            <column name="ip"/>
+        </constraint>
+        <index referenceId="GUARD25_IP_BLOCKED_UNTIL" indexType="btree">
+            <column name="blocked_until"/>
+        </index>
+    </table>
+    <table name="guard25_recovery_code" resource="default" engine="innodb" comment="guard25 two-factor recovery codes (keyed hashes)">
+        <column xsi:type="int" name="code_id" unsigned="true" nullable="false" identity="true" comment="Code ID"/>
+        <column xsi:type="int" name="user_id" unsigned="true" nullable="false" comment="Admin user ID"/>
+        <column xsi:type="varchar" name="code_hash" length="128" nullable="false" comment="HMAC of the code"/>
+        <column xsi:type="datetime" name="created_at" nullable="false" comment="Created at (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="code_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="GUARD25_RECOVERY_CODE_USER_ID_ADMIN_USER_USER_ID" table="guard25_recovery_code"
+                    column="user_id" referenceTable="admin_user" referenceColumn="user_id" onDelete="CASCADE"/>
+        <index referenceId="GUARD25_RECOVERY_CODE_USER_ID" indexType="btree">
+            <column name="user_id"/>
+        </index>
+    </table>
+    <table name="guard25_password_check" resource="default" engine="innodb" comment="guard25 leaked password checks (no passwords, no hashes)">
+        <column xsi:type="int" name="check_id" unsigned="true" nullable="false" identity="true" comment="Check ID"/>
+        <column xsi:type="varchar" name="user_type" length="16" nullable="false" comment="admin or customer"/>
+        <column xsi:type="int" name="user_id" unsigned="true" nullable="false" comment="Admin or customer ID"/>
+        <column xsi:type="varchar" name="fingerprint" length="64" nullable="false" default="" comment="HMAC of the stored password hash"/>
+        <column xsi:type="int" name="checked_at" unsigned="true" nullable="false" default="0" comment="Last check (Unix time)"/>
+        <column xsi:type="int" name="times_found" unsigned="true" nullable="false" default="0" comment="Times found in data breaches"/>
+        <column xsi:type="datetime" name="flagged_at" nullable="true" comment="Leaked password detected at (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="check_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="GUARD25_PASSWORD_CHECK_USER_TYPE_USER_ID">
+            <column name="user_type"/>
+            <column name="user_id"/>
+        </constraint>
+        <index referenceId="GUARD25_PASSWORD_CHECK_FLAGGED_AT" indexType="btree">
+            <column name="flagged_at"/>
+        </index>
+    </table>
+    <table name="guard25_finding" resource="default" engine="innodb" comment="guard25 security scan findings">
+        <column xsi:type="int" name="finding_id" unsigned="true" nullable="false" identity="true" comment="Finding ID"/>
+        <column xsi:type="varchar" name="fkey" length="40" nullable="false" comment="SHA-1 of check and key"/>
+        <column xsi:type="varchar" name="check_id" length="32" nullable="false" comment="Check"/>
+        <column xsi:type="varchar" name="severity" length="10" nullable="false" default="medium" comment="critical, high, medium or low"/>
+        <column xsi:type="varchar" name="title" length="255" nullable="false" comment="Title"/>
+        <column xsi:type="text" name="detail" nullable="true" comment="What it means and what to do"/>
+        <column xsi:type="varchar" name="item" length="512" nullable="false" default="" comment="Affected file, account or setting"/>
+        <column xsi:type="varchar" name="item_type" length="20" nullable="false" default="" comment="file, user, setting, content, package"/>
+        <column xsi:type="varchar" name="status" length="10" nullable="false" default="open" comment="open, ignored or fixed"/>
+        <column xsi:type="int" name="scan_id" unsigned="true" nullable="false" default="0" comment="Last scan that saw it"/>
+        <column xsi:type="datetime" name="first_seen" nullable="false" comment="First seen (UTC)"/>
+        <column xsi:type="datetime" name="last_seen" nullable="false" comment="Last seen (UTC)"/>
+        <column xsi:type="datetime" name="resolved_at" nullable="true" comment="Fixed at (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="finding_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="GUARD25_FINDING_FKEY">
+            <column name="fkey"/>
+        </constraint>
+        <index referenceId="GUARD25_FINDING_STATUS_SEVERITY" indexType="btree">
+            <column name="status"/>
+            <column name="severity"/>
+        </index>
+    </table>
+    <table name="guard25_scan_file" resource="default" engine="innodb" comment="guard25 file baseline of the last scan (paths and hashes, no content)">
+        <column xsi:type="varchar" name="path_hash" length="40" nullable="false" comment="SHA-1 of the path"/>
+        <column xsi:type="varchar" name="path" length="1024" nullable="false" comment="Path relative to the Magento root"/>
+        <column xsi:type="varchar" name="sha256" length="64" nullable="false" default="" comment="SHA-256 of the content (empty for unread media)"/>
+        <column xsi:type="bigint" name="size" unsigned="true" nullable="false" default="0" comment="Size in bytes"/>
+        <column xsi:type="int" name="mtime" unsigned="true" nullable="false" default="0" comment="Modification time"/>
+        <column xsi:type="int" name="scan_id" unsigned="true" nullable="false" default="0" comment="Scan that last saw it"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="path_hash"/>
+        </constraint>
+        <index referenceId="GUARD25_SCAN_FILE_SCAN_ID" indexType="btree">
+            <column name="scan_id"/>
+        </index>
+    </table>
+    <table name="guard25_notification" resource="default" engine="innodb" comment="guard25 email alerts outbox">
+        <column xsi:type="int" name="notification_id" unsigned="true" nullable="false" identity="true" comment="Notification ID"/>
+        <column xsi:type="text" name="recipients" nullable="false" comment="Recipients, one per line"/>
+        <column xsi:type="varchar" name="subject" length="255" nullable="false" default="" comment="Subject"/>
+        <column xsi:type="text" name="body" nullable="false" comment="Plain text body"/>
+        <column xsi:type="varchar" name="kind" length="100" nullable="false" default="" comment="Event type or digest"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="Send attempts"/>
+        <column xsi:type="varchar" name="error" length="255" nullable="true" comment="Last error"/>
+        <column xsi:type="timestamp" name="created_at" nullable="false" default="CURRENT_TIMESTAMP" comment="Queued at (UTC)"/>
+        <column xsi:type="timestamp" name="sent_at" nullable="true" comment="Sent at (UTC)"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="notification_id"/>
+        </constraint>
+        <index referenceId="GUARD25_NOTIFICATION_SENT_AT" indexType="btree">
+            <column name="sent_at"/>
+        </index>
+    </table>
+</schema>

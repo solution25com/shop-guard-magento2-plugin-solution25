@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Event/etc/events.xsd">
+    <event name="controller_action_predispatch_guard25">
+        <observer name="guard25_overdue_check_in" instance="Solution25\Guard25\Observer\OverdueCheckIn"/>
+    </event>
+    <event name="backend_auth_user_login_success">
+        <observer name="guard25_admin_login_success" instance="Solution25\Guard25\Observer\AdminLoginSuccess"/>
+    </event>
+    <event name="backend_auth_user_login_failed">
+        <observer name="guard25_admin_login_failed" instance="Solution25\Guard25\Observer\AdminLoginFailed"/>
+    </event>
+    <event name="controller_action_predispatch">
+        <observer name="guard25_leaked_password_lock" instance="Solution25\Guard25\Observer\LeakedPasswordLock"/>
+    </event>
+</config>

@@ -1,0 +1,141 @@
+<?php
+/**
+ * guard25 → Blocked IPs
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\BlockedIps $vm */
+$vm = $block->getData('view_model');
+$view = $vm->view();
+$formKey = $block->getFormKey();
+?>
+<div class="guard25">
+    <?php if ($vm->emergencyOff()): ?>
+        <div class="message message-warning"><div><?= $escaper->escapeHtml(__('IP blocking is switched off in app/etc/env.php (guard25 → disable_ip_blocking). Nothing is counted or blocked.')) ?></div></div>
+    <?php elseif (!$vm->blockingEnabled()): ?>
+        <div class="message message-warning"><div>
+            <?= $escaper->escapeHtml(__('IP blocking is switched off. Failed logins are logged, but no address is blocked.')) ?>
+            <a href="<?= $escaper->escapeUrl($vm->settingsUrl()) ?>"><?= $escaper->escapeHtml(__('Settings')) ?></a>
+        </div></div>
+    <?php endif; ?>
+
+    <div class="guard25-card">
+        <h2><?= $escaper->escapeHtml(__('Block an IP address')) ?></h2>
+        <form class="guard25-inline-form" method="post" action="<?= $escaper->escapeUrl($vm->blockUrl()) ?>">
+            <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+            <label>
+                <span><?= $escaper->escapeHtml(__('IP address')) ?></span>
+                <input class="admin__control-text" type="text" name="ip" required maxlength="45" placeholder="203.0.113.10" autocomplete="off">
+            </label>
+            <label>
+                <span><?= $escaper->escapeHtml(__('Duration')) ?></span>
+                <select class="admin__control-select" name="duration">
+                    <?php foreach ($vm->durations() as $minutes => $label): ?>
+                        <option value="<?= (int) $minutes ?>"<?= $minutes === 1440 ? ' selected' : '' ?>><?= $escaper->escapeHtml($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>
+                <span><?= $escaper->escapeHtml(__('Reason (optional)')) ?></span>
+                <input class="admin__control-text" type="text" name="reason" maxlength="255">
+            </label>
+            <button class="action-secondary" type="submit"><?= $escaper->escapeHtml(__('Block IP')) ?></button>
+        </form>
+        <?php if ($vm->myIp() !== ''): ?>
+            <p class="guard25-note"><?= $escaper->escapeHtml(__('Your own IP address is %1. It cannot be blocked from here.', $vm->myIp())) ?></p>
+        <?php endif; ?>
+    </div>
+
+    <nav class="guard25-views" aria-label="<?= $escaper->escapeHtmlAttr(__('Views')) ?>">
+        <a href="<?= $escaper->escapeUrl($vm->link()) ?>"<?= $view === 'blocked' ? ' class="is-current" aria-current="page"' : '' ?>><?= $escaper->escapeHtml(__('Blocked now (%1)', number_format($vm->countActive()))) ?></a>
+        <a href="<?= $escaper->escapeUrl($vm->link(['view' => 'attempts'])) ?>"<?= $view === 'attempts' ? ' class="is-current" aria-current="page"' : '' ?>><?= $escaper->escapeHtml(__('Failed logins, not blocked')) ?></a>
+    </nav>
+
+    <form class="guard25-filters" method="get" action="<?= $escaper->escapeUrl($vm->link()) ?>" role="search">
+        <?php if ($view === 'attempts'): ?>
+            <input type="hidden" name="view" value="attempts">
+        <?php endif; ?>
+        <label class="guard25-sr" for="g25-ip-search"><?= $escaper->escapeHtml(__('Search IP')) ?></label>
+        <input class="admin__control-text" type="search" id="g25-ip-search" name="s" maxlength="64" value="<?= $escaper->escapeHtmlAttr($vm->search()) ?>" placeholder="<?= $escaper->escapeHtmlAttr(__('Search IP')) ?>">
+        <button class="action-secondary" type="submit"><?= $escaper->escapeHtml(__('Search')) ?></button>
+    </form>
+
+    <form method="post" action="<?= $escaper->escapeUrl($vm->unblockUrl()) ?>">
+        <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+        <input type="hidden" name="view" value="<?= $escaper->escapeHtmlAttr($view) ?>">
+        <div class="guard25-table-wrap">
+        <table class="guard25-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="guard25-check"><span class="guard25-sr"><?= $escaper->escapeHtml(__('Select')) ?></span></th>
+                    <th scope="col"><?= $escaper->escapeHtml(__('IP address')) ?></th>
+                    <?php if ($view === 'attempts'): ?>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Failed logins')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Last username tried')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Where')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Last attempt')) ?></th>
+                    <?php else: ?>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Reason')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Blocked')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Expires')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Blocked requests')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Type')) ?></th>
+                    <?php endif; ?>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($vm->items() === []): ?>
+                    <tr><td colspan="<?= $view === 'attempts' ? 6 : 7 ?>" class="guard25-empty">
+                        <?= $escaper->escapeHtml($view === 'attempts' ? __('No failed logins from addresses that are not blocked.') : __('No IP address is blocked.')) ?>
+                    </td></tr>
+                <?php endif; ?>
+                <?php foreach ($vm->items() as $row): ?>
+                    <?php $ip = (string) $row['ip']; ?>
+                    <tr>
+                        <td class="guard25-check">
+                            <input type="checkbox" name="ips[]" value="<?= $escaper->escapeHtmlAttr($ip) ?>" aria-label="<?= $escaper->escapeHtmlAttr(__('Select %1', $ip)) ?>">
+                        </td>
+                        <td><a href="<?= $escaper->escapeUrl($vm->activityUrl($ip)) ?>"><code><?= $escaper->escapeHtml($ip) ?></code></a></td>
+                        <?php if ($view === 'attempts'): ?>
+                            <td><?= (int) $row['attempts'] ?></td>
+                            <td><?= $escaper->escapeHtml((string) $row['last_username']) ?></td>
+                            <td><?= $escaper->escapeHtml((string) $row['channel']) ?></td>
+                            <td class="guard25-nowrap"><?= $escaper->escapeHtml($vm->time($row['last_attempt_at'])) ?></td>
+                        <?php else: ?>
+                            <td><?= $escaper->escapeHtml((string) $row['reason'] !== '' ? (string) $row['reason'] : '—') ?></td>
+                            <td class="guard25-nowrap"><?= $escaper->escapeHtml($vm->time($row['blocked_at'])) ?></td>
+                            <td class="guard25-nowrap"><?= $escaper->escapeHtml((int) $row['is_permanent'] === 1 ? __('Never (permanent)') : $vm->time($row['blocked_until'])) ?></td>
+                            <td><?= (int) $row['hits'] ?></td>
+                            <td>
+                                <span class="guard25-badge guard25-badge-<?= $row['block_type'] === 'auto' ? 'high' : 'low' ?>">
+                                    <?= $escaper->escapeHtml($row['block_type'] === 'auto' ? __('Automatic') : __('Manual')) ?>
+                                </span>
+                            </td>
+                        <?php endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+        </div>
+        <?php if ($vm->items() !== []): ?>
+            <p class="guard25-actions">
+                <button class="action-secondary" type="submit">
+                    <?= $escaper->escapeHtml($view === 'attempts' ? __('Clear the failure count of the selected addresses') : __('Unblock selected')) ?>
+                </button>
+            </p>
+        <?php endif; ?>
+    </form>
+
+    <?php if ($vm->pages() > 1): ?>
+        <nav class="guard25-pages" aria-label="<?= $escaper->escapeHtmlAttr(__('Pages')) ?>">
+            <?php if ($vm->page() > 1): ?>
+                <a class="action-secondary" href="<?= $escaper->escapeUrl($vm->link(['view' => $view === 'attempts' ? 'attempts' : '', 's' => $vm->search(), 'p' => $vm->page() - 1])) ?>"><?= $escaper->escapeHtml(__('Previous')) ?></a>
+            <?php endif; ?>
+            <span><?= $escaper->escapeHtml(__('Page %1 of %2', $vm->page(), $vm->pages())) ?></span>
+            <?php if ($vm->page() < $vm->pages()): ?>
+                <a class="action-secondary" href="<?= $escaper->escapeUrl($vm->link(['view' => $view === 'attempts' ? 'attempts' : '', 's' => $vm->search(), 'p' => $vm->page() + 1])) ?>"><?= $escaper->escapeHtml(__('Next')) ?></a>
+            <?php endif; ?>
+        </nav>
+    <?php endif; ?>
+</div>

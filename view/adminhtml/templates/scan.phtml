@@ -1,0 +1,243 @@
+<?php
+/**
+ * guard25 → Security scan
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
+ */
+/** @var \Solution25\Guard25\ViewModel\Scan $vm */
+$vm = $block->getData('view_model');
+/** @var \Solution25\Guard25\ViewModel\Plan $plan */
+$plan = $block->getData('plan');
+$formKey = $block->getFormKey();
+$last = $vm->last();
+$running = $vm->running();
+$counts = $vm->counts();
+$show = $vm->show();
+$checks = $vm->checks();
+$severityLabels = ['critical' => __('Critical'), 'high' => __('High'), 'medium' => __('Medium'), 'low' => __('Low')];
+$date = static fn (string $utc): string => $block->formatDate($utc . ' UTC', \IntlDateFormatter::MEDIUM, true);
+?>
+<div class="guard25 guard25-scan">
+    <?php if (!$vm->available()): ?>
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Malware and security scan')) ?></h2>
+            <?= /* @noEscape */ $block->getLayout()->createBlock(\Magento\Backend\Block\Template::class)
+                ->setTemplate('Solution25_Guard25::partials/not-in-plan.phtml')->setData('plan', $plan)->toHtml() ?>
+        </div>
+    <?php else: ?>
+        <?php if ($counts['critical'] > 0): ?>
+            <div class="guard25-banner" role="alert">
+                <strong><?= $escaper->escapeHtml(__('SECURITY ALERT')) ?></strong>
+                <?= $escaper->escapeHtml(__('The scan found %1 critical problem(s). Deal with them first: they are signs of an attack or open a direct way in.', $counts['critical'])) ?>
+            </div>
+        <?php endif; ?>
+
+        <div class="guard25-columns">
+            <div class="guard25-card">
+                <h2><?= $escaper->escapeHtml(__('Last scan')) ?></h2>
+                <?php if ($last === null): ?>
+                    <p><span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Never scanned')) ?></span></p>
+                    <p><?= $escaper->escapeHtml(__('Run a full scan now. It checks every file of the shop and takes a few minutes; you can leave this page, the scan goes on with cron. guard25 then runs a full scan every day and a quick scan every hour.')) ?></p>
+                <?php else: ?>
+                    <p>
+                        <?php if ($counts['total'] === 0): ?>
+                            <span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('No open problems')) ?></span>
+                        <?php else: ?>
+                            <?php foreach (['critical', 'high', 'medium', 'low'] as $severity): ?>
+                                <?php if ($counts[$severity] > 0): ?>
+                                    <span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($severity) ?>"><?= $escaper->escapeHtml($counts[$severity] . ' ' . $severityLabels[$severity]) ?></span>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </p>
+                    <?php
+                    $seconds = max(1, (int) $last['finished'] - (int) $last['started']);
+                    $newProblems = count((array) $last['new']);
+                    ?>
+                    <p><?= $escaper->escapeHtml(__(
+                        '%1 scan on %2: %3 files checked in %4, %5.',
+                        $last['type'] === 'full' ? __('Full') : __('Quick'),
+                        $block->formatDate(gmdate('Y-m-d H:i:s', (int) $last['finished']) . ' UTC', \IntlDateFormatter::MEDIUM, true),
+                        number_format((int) $last['files']),
+                        $seconds === 1 ? __('1 second') : __('%1 seconds', $seconds),
+                        $newProblems === 1 ? __('1 new problem') : __('%1 new problems', $newProblems)
+                    )) ?></p>
+                <?php endif; ?>
+                <div class="guard25-actions" data-guard25-scan
+                     data-start="<?= $escaper->escapeUrl($vm->url('guard25/scan/start')) ?>"
+                     data-step="<?= $escaper->escapeUrl($vm->url('guard25/scan/step')) ?>"
+                     data-form-key="<?= $escaper->escapeHtmlAttr($formKey) ?>"
+                     data-running="<?= $running !== null ? '1' : '0' ?>">
+                    <button type="button" class="action-primary" data-type="full"<?= $running !== null ? ' disabled' : '' ?>><span><?= $escaper->escapeHtml(__('Run full scan')) ?></span></button>
+                    <?php if ($last !== null): ?>
+                        <button type="button" class="action-secondary" data-type="quick"<?= $running !== null ? ' disabled' : '' ?>><span><?= $escaper->escapeHtml(__('Run quick scan')) ?></span></button>
+                    <?php endif; ?>
+                    <p class="guard25-progress" aria-live="polite"><?= $running !== null ? $escaper->escapeHtml(__('Scanning: %1 (step %2 of %3, %4 files)', $running['phase'], $running['step'], $running['steps'], number_format((int) $running['files']))) : '' ?></p>
+                </div>
+            </div>
+            <div class="guard25-card">
+                <h2><?= $escaper->escapeHtml(__('What the scan checks')) ?></h2>
+                <ul class="guard25-stops">
+                    <?php foreach ([
+                        'malware_scan' => __('Files: malware signatures on guard25 cloud (the shop sends fingerprints, and a file\'s content only when guard25 cloud has not checked it before), PHP files where only media belongs, Magento files that differ from the official release, and new or changed PHP and JavaScript files, all on guard25 cloud.'),
+                        'cloud_check' => __('Cloud threat check: the fingerprints (SHA-256) of suspicious files are compared with guard25 cloud\'s malware intelligence. No file content is sent for this check.'),
+                        'security_scan' => __('Setup on guard25 cloud: PHP version, Magento mode, HTTPS, admin address, risky settings, cron; exposed backups and configuration copies; admin accounts, two-factor login, API integrations; scripts injected into settings, CMS blocks and pages, email templates and widgets (Magecart). The shop sends the facts, guard25 cloud decides what is a problem.'),
+                        'vulnerability_alerts' => __('Known vulnerabilities of the installed Composer packages: Magento, extensions and libraries.'),
+                    ] as $feature => $text): ?>
+                        <li>
+                            <span class="guard25-badge guard25-badge-<?= $vm->has($feature) ? 'ok' : 'info' ?>"><?= $escaper->escapeHtml($vm->has($feature) ? __('In your plan') : __('Not in your plan')) ?></span>
+                            <?= $escaper->escapeHtml($text) ?>
+                        </li>
+                    <?php endforeach; ?>
+                    <li>
+                        <span class="guard25-badge guard25-badge-ok"><?= $escaper->escapeHtml(__('Free')) ?></span>
+                        <?= $escaper->escapeHtml(__('Guessable admin passwords (full scans). Checked in the shop: password hashes never leave it.')) ?>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Problems')) ?></h2>
+            <p class="guard25-tabs">
+                <?php foreach (['open' => __('Open (%1)', $counts['total']), 'ignored' => __('Ignored'), 'fixed' => __('Fixed')] as $status => $label): ?>
+                    <?php if ($status === $show): ?>
+                        <strong><?= $escaper->escapeHtml($label) ?></strong>
+                    <?php else: ?>
+                        <a href="<?= $escaper->escapeUrl($vm->url('guard25/scan/index', $status === 'open' ? [] : ['show' => $status])) ?>"><?= $escaper->escapeHtml($label) ?></a>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </p>
+            <?php $findings = $vm->findings(); ?>
+            <?php if ($findings === []): ?>
+                <p><?= $escaper->escapeHtml($show === 'open'
+                    ? ($last === null ? __('Run the first scan to see problems here.') : __('No open problems. guard25 keeps scanning.'))
+                    : __('Nothing here.')) ?></p>
+            <?php else: ?>
+                <div class="guard25-table-wrap">
+                <table class="guard25-table">
+                    <thead>
+                        <tr>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Severity')) ?></th>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Problem and what to do')) ?></th>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Affected')) ?></th>
+                            <th scope="col"><?= $escaper->escapeHtml(__('Check')) ?></th>
+                            <th scope="col"><?= $escaper->escapeHtml($show === 'fixed' ? __('Fixed') : __('First seen')) ?></th>
+                            <?php if ($show !== 'fixed'): ?>
+                                <th scope="col"><span class="guard25-sr"><?= $escaper->escapeHtml(__('Action')) ?></span></th>
+                            <?php endif; ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($findings as $finding): ?>
+                            <tr>
+                                <td><span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($finding['severity']) ?>"><?= $escaper->escapeHtml($severityLabels[$finding['severity']] ?? $finding['severity']) ?></span></td>
+                                <td>
+                                    <strong><?= $escaper->escapeHtml($finding['title']) ?></strong>
+                                    <p class="guard25-note"><?= $escaper->escapeHtml((string) $finding['detail']) ?></p>
+                                </td>
+                                <td class="guard25-item"><?= $escaper->escapeHtml((string) $finding['item']) ?></td>
+                                <td><?= $escaper->escapeHtml($checks[$finding['check_id']] ?? $finding['check_id']) ?></td>
+                                <td><?= $escaper->escapeHtml($date((string) ($show === 'fixed' ? $finding['resolved_at'] : $finding['first_seen']))) ?></td>
+                                <?php if ($show !== 'fixed'): ?>
+                                    <td>
+                                        <form method="post" action="<?= $escaper->escapeUrl($vm->url('guard25/scan/ignore')) ?>">
+                                            <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+                                            <input type="hidden" name="id" value="<?= (int) $finding['finding_id'] ?>">
+                                            <input type="hidden" name="ignore" value="<?= $show === 'open' ? '1' : '0' ?>">
+                                            <button type="submit" class="action-secondary guard25-small">
+                                                <span><?= $escaper->escapeHtml($show === 'ignored' ? __('Show again') : ($finding['check_id'] === 'files' ? __('Mark as reviewed') : __('Ignore'))) ?></span>
+                                            </button>
+                                        </form>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <?php if ($last !== null && !empty($last['coverage'])): ?>
+            <div class="guard25-card">
+                <h2><?= $escaper->escapeHtml(__('What this scan does not cover')) ?></h2>
+                <ul class="guard25-stops">
+                    <?php foreach ((array) $last['coverage'] as $line): ?>
+                        <li><?= $escaper->escapeHtml((string) $line) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+</div>
+<?php
+$texts = [
+    'scanning' => (string) __('Scanning: %1 (step %2 of %3, %4 files)'),
+    'starting' => (string) __('Starting the scan…'),
+    'failed' => (string) __('The scan could not continue here (%1). It goes on with cron; reload this page later.'),
+    'notStarted' => (string) __('The scan could not be started: %1'),
+    'session' => (string) __('your admin session has ended, please reload the page'),
+    'done' => (string) __('Scan finished. Loading the results…'),
+];
+$script = <<<'JS'
+(function () {
+    var box = document.querySelector('[data-guard25-scan]');
+    if (!box) { return; }
+    var texts = %TEXTS%;
+    var out = box.querySelector('.guard25-progress');
+    var buttons = box.querySelectorAll('button[data-type]');
+    function show(text) { out.textContent = text; }
+    function post(url, data) {
+        var body = new FormData();
+        body.append('form_key', box.getAttribute('data-form-key'));
+        Object.keys(data).forEach(function (key) { body.append(key, data[key]); });
+        return fetch(url, {method: 'POST', body: body, credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+            .then(function (response) {
+                return response.text().then(function (text) {
+                    var data = null;
+                    try { data = JSON.parse(text); } catch (e) { data = null; }
+                    if (data === null || typeof data !== 'object') {
+                        // An HTML answer is the login page: the admin session ended.
+                        throw new Error(/^\s*</.test(text) ? texts.session : String(response.status));
+                    }
+                    if (!response.ok) { throw new Error(data.error ? String(data.error) : String(response.status)); }
+                    if (typeof data.done !== 'boolean') { throw new Error(String(response.status)); }
+                    return data;
+                });
+            });
+    }
+    var last = '';
+    function next(progress) {
+        if (progress.done) {
+            show(texts.done);
+            window.location.reload();
+            return;
+        }
+        show(texts.scanning.replace('%1', progress.phase).replace('%2', progress.step).replace('%3', progress.steps).replace('%4', Number(progress.files).toLocaleString()));
+        // When nothing moved (cron or another tab is running the step), wait longer before asking again.
+        var now = [progress.step, progress.files, progress.phase].join('|');
+        var wait = now === last ? 3000 : 500;
+        last = now;
+        window.setTimeout(function () { post(box.getAttribute('data-step'), {}).then(next, fail); }, wait);
+    }
+    function fail(error) { show(texts.failed.replace('%1', error.message)); }
+    buttons.forEach(function (button) {
+        button.addEventListener('click', function () {
+            buttons.forEach(function (b) { b.disabled = true; });
+            show(texts.starting);
+            post(box.getAttribute('data-start'), {type: button.getAttribute('data-type')}).then(next, function (error) {
+                show(texts.notStarted.replace('%1', error.message));
+                buttons.forEach(function (b) { b.disabled = false; });
+            });
+        });
+    });
+    if (box.getAttribute('data-running') === '1') {
+        post(box.getAttribute('data-step'), {}).then(next, fail);
+    }
+})();
+JS;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], str_replace('%TEXTS%', (string) json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), $script), false) ?>

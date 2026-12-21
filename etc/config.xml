@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <guard25>
+            <log>
+                <retention_days>90</retention_days>
+            </log>
+        </guard25>
+        <twofactorauth>
+            <general>
+                <force_providers>google</force_providers>
+            </general>
+        </twofactorauth>
+    </default>
+</config>

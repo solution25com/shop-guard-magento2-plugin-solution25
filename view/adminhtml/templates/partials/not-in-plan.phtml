@@ -1,0 +1,23 @@
+<?php
+/**
+ * Card body for a protection the plan does not include.
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\Plan $plan */
+$plan = $block->getData('plan');
+?>
+<?php if (!$plan->isLicensed()): ?>
+    <p><span class="guard25-badge guard25-badge-medium"><?= $escaper->escapeHtml(__('Off')) ?></span></p>
+    <p><?= $escaper->escapeHtml(__('This feature runs with a guard25 license. Two-factor login and IP blocking do not need one.')) ?></p>
+    <p><a href="<?= $escaper->escapeUrl($plan->licenseUrl()) ?>"><?= $escaper->escapeHtml(__('About guard25 licenses')) ?></a></p>
+<?php else: ?>
+    <p><span class="guard25-badge guard25-badge-high"><?= $escaper->escapeHtml(__('Not in your plan')) ?></span></p>
+    <p><?= $escaper->escapeHtml(__('This protection is off on this shop: your guard25 plan does not include it.')) ?></p>
+    <p>
+        <a href="<?= $escaper->escapeUrl($plan->plansUrl()) ?>" target="_blank" rel="noopener noreferrer"><?= $escaper->escapeHtml(__('Compare plans')) ?></a>
+        ·
+        <a href="<?= $escaper->escapeUrl($plan->licenseUrl()) ?>"><?= $escaper->escapeHtml(__('Install another license')) ?></a>
+    </p>
+<?php endif; ?>

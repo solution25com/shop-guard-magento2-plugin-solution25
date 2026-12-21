@@ -1,0 +1,114 @@
+<?php
+/**
+ * guard25 → Firewall before Magento
+ *
+ * @var \Magento\Backend\Block\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+/** @var \Solution25\Guard25\ViewModel\Firewall $vm */
+$vm = $block->getData('view_model');
+/** @var \Solution25\Guard25\ViewModel\Plan $plan */
+$plan = $block->getData('plan');
+$status = $vm->status();
+$formKey = $block->getFormKey();
+?>
+<div class="guard25">
+    <div class="guard25-columns">
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('Status')) ?></h2>
+            <?php if (!$vm->has('firewall')): ?>
+                <?= /* @noEscape */ $block->getLayout()->createBlock(\Magento\Backend\Block\Template::class)
+                    ->setTemplate('Solution25_Guard25::partials/not-in-plan.phtml')->setData('plan', $plan)->toHtml() ?>
+            <?php else: ?>
+                <p><span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($vm->badge()) ?>"><?= $escaper->escapeHtml($status['label']) ?></span></p>
+                <p><?= $escaper->escapeHtml($status['detail']) ?></p>
+                <form method="post" action="<?= $escaper->escapeUrl($vm->toggleUrl()) ?>" class="guard25-actions">
+                    <input type="hidden" name="form_key" value="<?= $escaper->escapeHtmlAttr($formKey) ?>">
+                    <?php if ($vm->isEnabled()): ?>
+                        <input type="hidden" name="state" value="off">
+                        <button type="submit" class="action-secondary"
+                                onclick="return confirm('<?= $escaper->escapeJs(__('Switch the firewall before Magento off? The firewall inside Magento keeps working.')) ?>');">
+                            <span><?= $escaper->escapeHtml(__('Switch off')) ?></span>
+                        </button>
+                    <?php elseif ($vm->canInstall() && $status['state'] !== 'conflict'): ?>
+                        <input type="hidden" name="state" value="on">
+                        <button type="submit" class="action-primary"><span><?= $escaper->escapeHtml(__('Switch on')) ?></span></button>
+                    <?php endif; ?>
+                </form>
+                <?php if (!$vm->isEnabled()): ?>
+                    <p class="guard25-note">
+                        <?= $escaper->escapeHtml(__('Switching on adds one line to %1 and creates guard25-waf.php in the Magento folder. If guard25 cannot write them (read-only code, Adobe Commerce Cloud), add this line in your deployment:', $vm->serverFile())) ?>
+                    </p>
+                    <pre class="guard25-code"><?= $escaper->escapeHtml($vm->manualLines()) ?></pre>
+                <?php endif; ?>
+                <p class="guard25-note">
+                    <?= $escaper->escapeHtml(__('Emergency switch: create an empty file var/guard25/disabled on the server and the firewall lets every request through. Command line: bin/magento guard25:firewall off')) ?>
+                </p>
+            <?php endif; ?>
+        </div>
+
+        <div class="guard25-card">
+            <h2><?= $escaper->escapeHtml(__('What it stops')) ?></h2>
+            <ul class="guard25-stops">
+                <li>
+                    <strong><?= $escaper->escapeHtml(__('Blocked addresses')) ?></strong> –
+                    <?= $escaper->escapeHtml(__('%1 blocked now.', $vm->blockedNow())) ?>
+                    <a href="<?= $escaper->escapeUrl($vm->blockedIpsUrl()) ?>"><?= $escaper->escapeHtml(__('Blocked IPs')) ?></a>
+                </li>
+                <li>
+                    <strong><?= $escaper->escapeHtml(__('Known attackers at the logins')) ?></strong> –
+                    <?php if ($vm->reputationEntries() === null): ?>
+                        <?= $escaper->escapeHtml(__('the guard25 IP reputation list is not in your plan.')) ?>
+                    <?php elseif ($vm->reputationSyncedAt() === ''): ?>
+                        <?= $escaper->escapeHtml(__('the guard25 IP reputation list is fetched within 10 minutes.')) ?>
+                    <?php else: ?>
+                        <?= $escaper->escapeHtml(__('%1 addresses and networks on the guard25 IP reputation list (fetched %2). Addresses administrators logged in from are never on it.', $vm->reputationEntries(), $vm->reputationSyncedAt())) ?>
+                    <?php endif; ?>
+                </li>
+                <li>
+                    <strong><?= $escaper->escapeHtml(__('Probes and scanners')) ?></strong> –
+                    <?php if ($vm->rulesVersion() === ''): ?>
+                        <?= $escaper->escapeHtml(__('the detection rules from guard25 cloud are fetched within 10 minutes.')) ?>
+                    <?php else: ?>
+                        <?= $escaper->escapeHtml(__('requests for .env, .git, backups, web shells, database tools and other files a Magento shop does not have, and known vulnerability scanners (%1 rules, version %2). Each probe counts like a failed login.', $vm->probeCount() + 1, $vm->rulesVersion())) ?>
+                    <?php endif; ?>
+                </li>
+                <li><strong><?= $escaper->escapeHtml(__('PHP files in pub/media and pub/static')) ?></strong> – <?= $escaper->escapeHtml(__('uploaded files never run.')) ?></li>
+                <li><strong><?= $escaper->escapeHtml(__('Attacks in the address')) ?></strong> – <?= $escaper->escapeHtml(__('path traversal, PHP wrappers, SQL injection and script injection.')) ?></li>
+            </ul>
+            <p class="guard25-note">
+                <?= $escaper->escapeHtml(__('Pages served by Varnish, Fastly or another full-page cache never reach PHP, so the firewall cannot stop them; logins, the account, the cart, the checkout and the APIs always reach it.')) ?>
+            </p>
+        </div>
+    </div>
+
+    <div class="guard25-card">
+        <h2><?= $escaper->escapeHtml(__('Recently stopped')) ?></h2>
+        <?php $recent = $vm->recent(); ?>
+        <?php if ($recent === []): ?>
+            <p class="guard25-empty"><?= $escaper->escapeHtml(__('Nothing stopped yet. Stopped requests appear here within 10 minutes.')) ?></p>
+        <?php else: ?>
+            <div class="guard25-table-wrap">
+            <table class="guard25-table">
+                <thead>
+                    <tr>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Time')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Severity')) ?></th>
+                        <th scope="col"><?= $escaper->escapeHtml(__('Details')) ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($recent as $event): ?>
+                        <tr>
+                            <td class="guard25-nowrap"><?= $escaper->escapeHtml($vm->time((string) $event['created_at'])) ?></td>
+                            <td><span class="guard25-badge guard25-badge-<?= $escaper->escapeHtmlAttr($event['severity'] === 'high' ? 'high' : 'medium') ?>"><?= $escaper->escapeHtml(ucfirst((string) $event['severity'])) ?></span></td>
+                            <td class="guard25-message"><?= $escaper->escapeHtml((string) $event['message']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            </div>
+            <p><a href="<?= $escaper->escapeUrl($vm->activityUrl()) ?>"><?= $escaper->escapeHtml(__('View all in the activity log')) ?></a></p>
+        <?php endif; ?>
+    </div>
+</div>
